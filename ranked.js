@@ -1,0 +1,223 @@
+/*
+ * Sus Launcher - moteur Ranked partage.
+ * SEUL endroit ou le calcul des points Ranked est ecrit. Utilise par :
+ *   - Sus Compagnon (compagnon/ranked.js, charge avant la page) ;
+ *   - le serveur (serveur/supabase/functions/_shared/ranked.js) ;
+ *   - les outils Node (outils/*.mjs).
+ * Apres une modification ici : `node outils/synchro.mjs` (copie ce fichier aux deux endroits).
+ *
+ * Pas d'import / export : le fichier se charge partout (navigateur, Deno, Node) et pose globalThis.SusRanked.
+ * Aucune fonction d'affichage ici (pas de HTML) : seulement des calculs.
+ *
+ * Repris tel quel de la page du site Google v15 (18/12/2026), sauf seasonKey qui suit l'heure de Paris
+ * (avant : l'heure du navigateur), pour que le serveur (UTC) et les navigateurs donnent la meme saison.
+ * Puis, le meme jour : 9 paliers (seuils Cuivre < 50 ... Grand Maitre 1800+) et Sus Legende (top 10 a 1800+).
+ */
+(function (root) {
+  "use strict";
+
+  // ------------------------------------------------------------ nettoyage des parties
+  const IMP_MODS = ["Virus", "Déménageur", "Serial killer", "Blackout", "Vampire", "Grimeur", "Pingouin"];
+
+  /** Anciennes parties : le role du mod de la partie PRECEDENTE pouvait rester colle a un joueur (corrige dans le mod 1.17.1). */
+  function clean(j) {
+    const mod = j.roleMod;
+    if (!mod) return j;
+    const impMod = IMP_MODS.includes(mod);
+    const stale = (!j.special && !(mod === "Bouffon" && j.camp === "Coéquipier"))
+      || (impMod && j.camp !== "Imposteur")
+      || (!impMod && j.camp === "Imposteur" && !j.infecte);
+    return stale ? Object.assign({}, j, { roleMod: null }) : j;
+  }
+
+  /** Parties valides, triees par date, joueurs nettoyes. */
+  function prepare(raw) {
+    return (raw || []).filter(g => g && Array.isArray(g.joueurs)).sort((a, b) => (a.date < b.date ? -1 : 1))
+      .map(g => Object.assign({}, g, { joueurs: g.joueurs.map(clean) }));
+  }
+
+  // ------------------------------------------------------------ rangs et saisons
+  // Paliers decides le 18/12/2026. Sus Legende n'a pas de seuil : c'est un rang de classement (voir computeSeason).
+  const RANKS = [
+    { name: "Cuivre", min: -Infinity, color: "#d79a66" },
+    { name: "Bronze", min: 50, color: "#e0a872" },
+    { name: "Argent", min: 150, color: "#d3dae6" },
+    { name: "Or", min: 300, color: "#f0cc6a" },
+    { name: "Platine", min: 500, color: "#5fe0d3" },
+    { name: "Diamant", min: 800, color: "#86b4ff" },
+    { name: "Maître", min: 1200, color: "#c58bff" },
+    { name: "Grand Maître", min: 1800, color: "#ff6b79" },
+    { name: "Sus Légende", min: Infinity, color: "#f2d08a", ladder: true },
+  ];
+  const LEGEND = RANKS[RANKS.length - 1];
+  const LEGEND_TOP = 10;    // Sus Legende = les LEGEND_TOP premiers de la saison...
+  const LEGEND_MIN = 1800;  // ...parmi les joueurs classes a LEGEND_MIN points ou plus (Grand Maitre)
+  const PLACEMENT = 3; // parties a jouer dans la saison avant d'etre classe
+  const WIN_PTS = { "Coéquipier": 15, "Imposteur": 30, "Solo": 50, "Neutre": 20, "Couple": 30 };
+  const LOSS_PTS = { "Coéquipier": -10, "Imposteur": -6, "Solo": -6, "Neutre": -6, "Couple": -6 };
+  const rankOf = pts => RANKS.slice().reverse().find(r => pts >= r.min) || RANKS[0];
+
+  /** Saison = mois calendaire, a l'heure de Paris. Cle "AAAA-MM". */
+  const PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit" });
+  const seasonKey = iso => {
+    const d = new Date(iso);
+    if (isNaN(d)) return "?";
+    const parts = PARIS.formatToParts(d);
+    const y = parts.find(p => p.type === "year").value, m = parts.find(p => p.type === "month").value;
+    return y + "-" + m;
+  };
+
+  // Cout de lancement a partir de Platine. Grand Maitre (et donc Sus Legende) : meme cout que Maitre, en attendant une decision.
+  const ENTRY_COST = { "Platine": 10, "Diamant": 15, "Maître": 20, "Grand Maître": 20 };
+  const streakMul = n => n >= 10 ? 5 : n >= 5 ? 2 : n >= 3 ? 1.5 : n >= 2 ? 1.2 : 1;
+  const lossMul = n => n >= 5 ? 2 : n >= 3 ? 1.5 : 1;          // defaites de suite (celle-ci comprise)
+  const LOSS_STREAK_FROM = "Or";                                // la serie de defaites ne compte qu'a partir de ce rang
+  /** Tue au 1er tour (avant la 1re reunion) : il ne perd jamais de points et ses series ne bougent pas. */
+  const t1Victim = j => !!(j.mort && j.mort.tour === 1 && j.mort.cause === "tué");
+
+  /** Mauvaise partie (sa perte compte double) : imposteur sans kill, coequipier sans tache ou qui ne vote que des innocents, solo / neutre ejecte (ou mort seul) au 1er tour (tue au 1er tour = protege, voir t1Victim). */
+  function badGame(j) {
+    if (j.camp === "Imposteur") return !(j.kills > 0) ? "Imposteur sans kill" : null;
+    if (j.camp === "Coéquipier") {
+      if (j.taches && j.taches.total > 0 && !j.taches.faites) return "Aucune tâche faite";
+      if (j.votes && (j.votes.joueurs || 0) >= 2 && !j.votes.bons) return "Ne vote que des innocents";
+      return null;
+    }
+    return j.mort && j.mort.tour === 1 && !t1Victim(j) ? "Éliminé au 1er tour" : null;
+  }
+
+  /**
+   * Points d'une partie classee pour un joueur. ctx = { before (points avant), winStreak, lossStreak (de suite, avant) }.
+   * Total = victoire / defaite + bonus + cout de lancement, PUIS les multiplicateurs (series, mauvaise partie) sur ce total.
+   * Tue au 1er tour et defaite : jamais de perte (total au moins 0).
+   */
+  function gamePoints(j, ctx) {
+    const camp = j.amoureux ? "Couple" : (j.camp || "Coéquipier");
+    const d = [];
+    if (j.gagne) {
+      const w = WIN_PTS[camp] || 15;
+      d.push(j.mort ? ["Victoire (mort : moitié)", Math.round(w / 2)] : ["Victoire (" + camp.toLowerCase() + ")", w]);
+    } else d.push(["Défaite", LOSS_PTS[camp] || -8]);
+    if (j.kills) d.push(["Kills", 3 * j.kills]);
+    if (j.votes && j.camp === "Coéquipier" && !j.infecte && !j.amoureux) {
+      const good = j.votes.bons || 0, bad = Math.max(0, (j.votes.joueurs || 0) - good);
+      if (good) d.push(["Bons votes", 2 * good]);
+      if (bad) d.push(["Votes sur un innocent", -2 * bad]);
+    }
+    if (j.camp !== "Imposteur" && j.taches && j.taches.total > 0) {
+      const done = j.taches.faites || 0;
+      if (done * 2 >= j.taches.total) d.push(["Moitié de ses tâches", 5]);
+      if (done >= j.taches.total) d.push(["Toutes ses tâches", 5]);
+    }
+    if (!j.mort && !j.deco) d.push(["Vivant à la fin", 2]);
+    if (j.juge && j.juge.essais) d.push(["Jugements", 4 * (j.juge.reussis || 0) - 2 * (j.juge.essais - (j.juge.reussis || 0))]);
+    if (j.deco) d.push(["A quitté la partie", -10]);
+    const r = rankOf(ctx.before), cost = ENTRY_COST[r.name] || 0;
+    if (cost) d.push(["Coût de lancement (" + r.name + ")", -cost]);
+    let total = d.reduce((s, x) => s + x[1], 0);
+    const mults = [];
+    if (!j.gagne && t1Victim(j)) {                      // tue au 1er tour : pas de perte, pas de multiplicateur
+      if (total < 0) d.push(["Tué au 1er tour : aucune perte", -total]);
+      return { total: Math.max(0, Math.round(total)), detail: d, mults };
+    }
+    if (j.gagne && total > 0) { const n = ctx.winStreak + 1, m = streakMul(n); if (m > 1) mults.push([`Série de ${n} victoires`, m]); }
+    if (total < 0) {
+      const n = (ctx.lossStreak || 0) + 1, m = lossMul(n);
+      if (!j.gagne && m > 1 && r.min >= RANKS.find(x => x.name === LOSS_STREAK_FROM).min) mults.push([`Série de ${n} défaites`, m]);
+      const bad = badGame(j);
+      if (bad) mults.push([bad, 2]);
+    }
+    for (const [, m] of mults) total *= m;
+    return { total: Math.round(total), detail: d, mults };
+  }
+
+  /** Remises a zero ponctuelles (demande du host) : a ce moment-la, tout joueur en negatif dans la saison repart a 0. */
+  const NEG_RESETS = ["2026-12-15T23:40:00Z"];
+
+  /**
+   * Toutes les saisons d'un coup (seulement les parties CLASSEES, reglage du host).
+   * games : parties passees par prepare() (triees par date). nowIso : date de calcul (par defaut maintenant).
+   * Renvoie { results, seasons, resetLog } :
+   *   results  : Map "idPartie|uid" -> { total, detail, mults, before, after }
+   *   seasons  : Map "AAAA-MM" -> Map uid -> etat du joueur dans la saison
+   *   resetLog : Map uid -> [{ date, gain }] (remises a zero, pour le resume personnel)
+   */
+  function computeAll(games, nowIso) {
+    const results = new Map(), seasons = new Map(), resetLog = new Map();
+    const done = new Set();
+    function applyNegResets(untilIso) {
+      for (const r of NEG_RESETS) {
+        if (done.has(r) || r > untilIso) continue;
+        done.add(r);
+        const P = seasons.get(seasonKey(r));
+        if (P) for (const p of P.values()) if (p.pts < 0) {
+          const gain = -p.pts;
+          p.resetGain = (p.resetGain || 0) + gain; p.pts = 0;
+          if (!resetLog.has(p.uid)) resetLog.set(p.uid, []);
+          resetLog.get(p.uid).push({ date: r, gain });
+        }
+      }
+    }
+    for (const g of games) {
+      if (g.ranked !== true) continue;
+      applyNegResets(g.date);
+      const key = seasonKey(g.date);
+      let P = seasons.get(key);
+      if (!P) { P = new Map(); seasons.set(key, P); }
+      for (const j of g.joueurs) {
+        let p = P.get(j.uid);
+        if (!p) { p = { uid: j.uid, name: j.nom, hex: j.hex, pts: 0, games: 0, wins: 0, best: 0, last: null, winStreak: 0, lossStreak: 0 }; P.set(j.uid, p); }
+        const gp = gamePoints(j, { before: p.pts, winStreak: p.winStreak, lossStreak: p.lossStreak });
+        results.set(g.id + "|" + j.uid, gp);
+        gp.before = p.pts;
+        p.pts += gp.total;
+        gp.after = p.pts;
+        p.best = Math.max(p.best, p.pts);
+        p.games++; if (j.gagne) p.wins++;
+        if (j.gagne) { p.winStreak++; p.lossStreak = 0; }
+        else if (!t1Victim(j)) { p.lossStreak++; p.winStreak = 0; } // tue au 1er tour : les series ne bougent pas
+        p.name = j.nom; p.hex = j.hex; p.last = gp.total;
+      }
+    }
+    applyNegResets(nowIso || new Date().toISOString()); // remise passee mais aucune partie depuis
+    return { results, seasons, resetLog };
+  }
+
+  /**
+   * Classement d'une saison : classes d'abord (PLACEMENT parties), puis points, puis victoires.
+   * Sus Legende : les LEGEND_TOP premiers joueurs classes ayant au moins LEGEND_MIN points.
+   */
+  function computeSeason(seasons, key) {
+    const P = seasons.get(key) || new Map();
+    const list = [...P.values()].map(p => Object.assign({}, p, { rank: rankOf(p.pts), placed: p.games >= PLACEMENT }));
+    list.sort((a, b) => (b.placed - a.placed) || (b.pts - a.pts) || (b.wins - a.wins));
+    let legends = 0;
+    for (const p of list) {
+      if (legends >= LEGEND_TOP) break;
+      if (p.placed && p.pts >= LEGEND_MIN) { p.rank = LEGEND; legends++; }
+    }
+    return list;
+  }
+
+  /** Prochain palier a atteindre avec des points (null pour Grand Maitre : Sus Legende se gagne au classement). */
+  const nextRank = pts => RANKS.find(r => r.min > pts && r.min !== Infinity) || null;
+
+  /** Classements de toutes les saisons en objet simple (pour le JSON de l'API). */
+  function standings(seasons) {
+    const out = {};
+    for (const key of [...seasons.keys()].sort()) {
+      out[key] = computeSeason(seasons, key).map(p => ({
+        uid: p.uid, nom: p.name, hex: p.hex, points: p.pts, rang: p.rank.name, classe: p.placed,
+        parties: p.games, victoires: p.wins, meilleur: p.best,
+      }));
+    }
+    return out;
+  }
+
+  root.SusRanked = Object.freeze({
+    IMP_MODS, clean, prepare,
+    RANKS, LEGEND, LEGEND_TOP, LEGEND_MIN, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS,
+    rankOf, nextRank, seasonKey, streakMul, lossMul, t1Victim, badGame, gamePoints,
+    computeAll, computeSeason, standings,
+  });
+})(typeof globalThis !== "undefined" ? globalThis : this);
