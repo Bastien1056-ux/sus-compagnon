@@ -38,7 +38,9 @@
   const num = v => { const n = typeof v === "number" ? v : Number(v); return Number.isFinite(n) ? n : 0; };
   const bool = v => v === true;
   const hexColor = v => typeof v === "string" && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : "#888888";
-  const GAME_FIELDS = { v: num, id: txt(64), date: txt(40), carte: txt(40), duree: num, sansImpo: bool, gagnant: txt(160), camp: txt(20), reunions: num, ranked: bool };
+  const GAME_FIELDS = { v: num, id: txt(64), date: txt(40), carte: txt(40), duree: num, sansImpo: bool, gagnant: txt(160), camp: txt(20), reunions: num, ranked: bool,
+    // v4 (SusMod 0.5) : Ranked strict
+    classeeDemandee: bool, demandeRanked: bool, susmod: txt(20), jeu: txt(40), protocole: num, empreinte: txt(32) };
   const PLAYER_FIELDS = { uid: txt(64), nom: txt(40), couleur: txt(24), hex: hexColor, role: txt(40), roleMod: txt(40), special: bool, camp: txt(20),
     infecte: bool, maire: bool, gagne: bool, amoureux: bool, modif: txt(40), deco: bool, kills: num, signalements: num, urgences: num };
   const SUB_FIELDS = {
@@ -68,6 +70,10 @@
       return o;
     });
     if (Array.isArray(g.sabotagesListe)) out.sabotagesListe = g.sabotagesListe.slice(0, 200).filter(isObj).map(s => pick(s, SABOTAGE_FIELDS));
+    // v4 : raisons d'une partie classee non conforme, et liste des reglages (nom=valeur) pour la comparer au prereglage officiel
+    if (Array.isArray(g.nonConforme)) out.nonConforme = g.nonConforme.slice(0, 10).map(txt(160));
+    if (isObj(g.reglages)) out.reglages = Object.fromEntries(Object.entries(g.reglages)
+      .filter(([k]) => /^[A-Za-z0-9_.]{1,100}$/.test(k)).slice(0, 800).map(([k, v]) => [k, txt(60)(v)]));
     return out;
   }
 
