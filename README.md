@@ -1,6 +1,6 @@
 # Sus Compagnon
 
-Classement Ranked et statistiques des parties hébergées avec le mod AideFantomes (projet Sus Launcher).
+Classement Ranked et statistiques des parties hébergées avec le mod SusMod (ex-AideFantomes) (projet Sus Launcher).
 
 Site : https://bastien1056-ux.github.io/sus-compagnon/
 

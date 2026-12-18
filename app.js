@@ -1033,7 +1033,7 @@
   function renderGuide() {
     main.innerHTML = `
       <div class="card"><h2>Les rôles du mod en bref</h2>
-        <p style="margin:0">Dans nos parties, le host utilise le mod <b>AideFantomes</b> : en plus des rôles du jeu, certains joueurs reçoivent un <b>rôle secret</b>
+        <p style="margin:0">Dans nos parties, le host utilise le mod <b>SusMod</b> : en plus des rôles du jeu, certains joueurs reçoivent un <b>rôle secret</b>
         (message privé au début de la partie, et son nom au-dessus de leur tête). Il y a quatre camps : les <b>coéquipiers</b>, les <b>imposteurs</b>,
         les <b>solos</b> (qui gagnent seuls) et les <b>neutres</b> (qui gagnent en plus des gagnants). Pas besoin d'installer quoi que ce soit : tout passe par le host.
         Les temps, nombres et pourcentages de chaque rôle sont réglés par le host ; en partie, tape <b>/info</b> suivi du nom du rôle pour avoir le détail.</p>
@@ -1067,7 +1067,7 @@
   }
 
   // Patch notes (17/12) : la plus recente en haut. A completer a chaque version du mod ou du site.
-  const MOD_VERSION = "2.0.9";
+  const MOD_VERSION = "0.5";
   // Vide pour l'instant (choix du joueur, 17/12). Format d'une entree, la plus recente en haut :
   // { d: "17/12/2026", v: "2.0.6", k: "mod" (ou "site"), t: "Titre", items: ["Changement 1", "Changement 2"] }
   // 1er patch note (17/12, demande du joueur). Jamais de mention du mode dev (secret).
@@ -1135,8 +1135,8 @@
     joueurs: () => ({ crumb: "Statistiques", title: "Joueurs", sub: "Toutes les parties, classées et amicales. Clique sur un joueur pour sa fiche." }),
     parties: () => ({ crumb: "Historique", title: "Parties", sub: "De la plus récente à la plus ancienne. Clique sur une partie pour le détail." }),
     stats: () => ({ crumb: "Statistiques", title: esc(STATS_SUB[tab].t), sub: "Records, couleurs, camps et rôles sur toutes les parties.", seg: viewSeg("subnav", STATS_SUB, tab) }),
-    guide: () => ({ crumb: "Guide du mod", title: esc(GUIDE_SUB[tab].t), sub: "Tout ce que le mod AideFantomes ajoute au jeu.", seg: viewSeg("subnav", GUIDE_SUB, tab) }),
-    patch: () => ({ crumb: "Nouveautés", title: "Patch notes", sub: `Mod AideFantomes et site, du plus récent au plus ancien · version du mod : ${esc(MOD_VERSION)}` }),
+    guide: () => ({ crumb: "Guide du mod", title: esc(GUIDE_SUB[tab].t), sub: "Tout ce que le mod SusMod ajoute au jeu.", seg: viewSeg("subnav", GUIDE_SUB, tab) }),
+    patch: () => ({ crumb: "Nouveautés", title: "Patch notes", sub: `Mod SusMod et site, du plus récent au plus ancien · version du mod : ${esc(MOD_VERSION)}` }),
   };
   function renderHead() {
     const g = groupOf(tab);
@@ -1156,7 +1156,7 @@
   const promoCard = (title, text) => `<div class="card promo"><div class="kicker">Bientôt</div><h4>${esc(title)}</h4><p>${esc(text)}</p><a class="btn btn-gold" href="#" data-launcher>Découvrir le launcher</a></div>`;
   function launcherInfo() {
     showSheet(`<header><h2 style="margin:0">Sus Launcher</h2><button class="close" id="close">Fermer</button></header>
-      <p class="muted" style="margin:14px 0 8px">Le launcher arrive bientôt. Il permettra à un host sur PC d'installer le mod AideFantomes et le préréglage Ranked de la saison en un clic, puis d'héberger des parties classées.</p>
+      <p class="muted" style="margin:14px 0 8px">Le launcher arrive bientôt. Il permettra à un host sur PC d'installer le mod SusMod et le préréglage Ranked de la saison en un clic, puis d'héberger des parties classées.</p>
       <p class="muted" style="margin:0">Les autres joueurs (téléphone, console, PC) n'ont besoin de rien : le jeu normal suffit, et Sus Compagnon pour suivre leur rang.</p>`);
     document.getElementById("sheet").classList.add("small");
   }
@@ -1174,7 +1174,7 @@
       <div>
         <div class="kicker">Saison bêta · ${esc(seasonName(cur))}</div>
         <h1>Ton rang. Tes stats.<br><em>Chaque partie compte.</em></h1>
-        <p>Les parties hébergées avec le mod AideFantomes sont enregistrées ici. Les parties classées font grimper ton rang, de Cuivre jusqu'à Sus Légende.</p>
+        <p>Les parties hébergées avec le mod SusMod sont enregistrées ici. Les parties classées font grimper ton rang, de Cuivre jusqu'à Sus Légende.</p>
         <div class="hero-cta"><button class="btn btn-gold" data-go="ranked">Voir le classement</button><button class="btn btn-ghost" data-go="joueurs">Tous les joueurs</button></div>
         <div class="hero-stats">
           <div><b>${g}</b><span>parties</span></div><div><b>${ranked}</b><span>classées</span></div>
