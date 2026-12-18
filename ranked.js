@@ -30,9 +30,50 @@
     return stale ? Object.assign({}, j, { roleMod: null }) : j;
   }
 
-  /** Parties valides, triees par date, joueurs nettoyes. */
+  // ------------------------------------------------------------ securite : chaque partie est remise au bon format
+  // Une partie vient d'un host : on ne lui fait pas confiance. Chaque champ connu est force a son type
+  // (nombre, texte court, vrai/faux, couleur #rrggbb) ; tout champ inconnu est retire. Un champ absent reste absent
+  // (les calculs distinguent "absent" de "0"). Utilise par le site (avant tout affichage) et par le serveur (avant d'enregistrer).
+  const txt = max => v => v === null ? null : String(v).slice(0, max);
+  const num = v => { const n = typeof v === "number" ? v : Number(v); return Number.isFinite(n) ? n : 0; };
+  const bool = v => v === true;
+  const hexColor = v => typeof v === "string" && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : "#888888";
+  const GAME_FIELDS = { v: num, id: txt(64), date: txt(40), carte: txt(40), duree: num, sansImpo: bool, gagnant: txt(160), camp: txt(20), reunions: num, ranked: bool };
+  const PLAYER_FIELDS = { uid: txt(64), nom: txt(40), couleur: txt(24), hex: hexColor, role: txt(40), roleMod: txt(40), special: bool, camp: txt(20),
+    infecte: bool, maire: bool, gagne: bool, amoureux: bool, modif: txt(40), deco: bool, kills: num, signalements: num, urgences: num };
+  const SUB_FIELDS = {
+    mort: { tour: num, cause: txt(40), t: num, par: txt(64) },
+    juge: { essais: num, reussis: num },
+    taches: { total: num, faites: num, finiesA: num },
+    votes: { joueurs: num, bons: num, passer: num },
+    sabotages: { vus: num, repares: num },
+  };
+  const SABOTAGE_FIELDS = { type: txt(30), debut: num, duree: num, aides: num };
+  const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  function pick(src, fields) {
+    const out = {};
+    for (const [k, f] of Object.entries(fields)) if (src[k] !== undefined) out[k] = f(src[k]);
+    return out;
+  }
+  /** Partie remise au bon format, ou null si elle est inutilisable (sans id, sans date valide, sans liste de joueurs). */
+  function sanitizeGame(g) {
+    if (!isObj(g) || typeof g.id !== "string" || !g.id || typeof g.date !== "string" || isNaN(new Date(g.date)) || !Array.isArray(g.joueurs)) return null;
+    const out = pick(g, GAME_FIELDS);
+    out.joueurs = g.joueurs.slice(0, 20).filter(isObj).map(j => {
+      const o = pick(j, PLAYER_FIELDS);
+      if (typeof o.uid !== "string" || !o.uid) o.uid = "?";
+      if (typeof o.nom !== "string" || !o.nom) o.nom = "?";
+      for (const [k, fields] of Object.entries(SUB_FIELDS)) if (isObj(j[k])) o[k] = pick(j[k], fields);
+      if (isObj(j.obj)) o.obj = Object.fromEntries(Object.entries(j.obj).filter(([k]) => /^[A-Za-z]{1,32}$/.test(k)).slice(0, 40).map(([k, v]) => [k, num(v)]));
+      return o;
+    });
+    if (Array.isArray(g.sabotagesListe)) out.sabotagesListe = g.sabotagesListe.slice(0, 200).filter(isObj).map(s => pick(s, SABOTAGE_FIELDS));
+    return out;
+  }
+
+  /** Parties valides, remises au bon format, triees par date, joueurs nettoyes. */
   function prepare(raw) {
-    return (raw || []).filter(g => g && Array.isArray(g.joueurs)).sort((a, b) => (a.date < b.date ? -1 : 1))
+    return (raw || []).map(sanitizeGame).filter(Boolean).sort((a, b) => (a.date < b.date ? -1 : 1))
       .map(g => Object.assign({}, g, { joueurs: g.joueurs.map(clean) }));
   }
 
@@ -215,7 +256,7 @@
   }
 
   root.SusRanked = Object.freeze({
-    IMP_MODS, clean, prepare,
+    IMP_MODS, clean, prepare, sanitizeGame,
     RANKS, LEGEND, LEGEND_TOP, LEGEND_MIN, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS,
     rankOf, nextRank, seasonKey, streakMul, lossMul, t1Victim, badGame, gamePoints,
     computeAll, computeSeason, standings,
