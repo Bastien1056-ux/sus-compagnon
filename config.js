@@ -9,4 +9,6 @@ window.SUS_CONFIG = {
   comptes: false,
   auth: "https://xwmxlxntelkjiwmcwlid.supabase.co/auth/v1",
   cleAuth: "sb_publishable_4qISTDu9D5Msrae4UQos1Q_P6VGm0KX",
+  // Notifications Web Push (chantier 2) : cle PUBLIQUE VAPID du serveur (la cle privee est un secret Supabase).
+  vapid: "BO1TiQt9P2OhXr6gMPm7_FOMDF75qDl0tnrbUCKKj355t2CkZVn1WCrvs6L5YtnKtBFXiQel6AqgtcYGdo-g0w8",
 };

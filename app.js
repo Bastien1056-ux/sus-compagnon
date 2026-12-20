@@ -1118,6 +1118,7 @@
     parties: () => ({ crumb: "Historique", title: "Parties", sub: "De la plus récente à la plus ancienne. Clique sur une partie pour le détail." }),
     stats: () => ({ crumb: "Statistiques", title: esc(STATS_SUB[tab].t), sub: "Records, couleurs, camps et rôles sur toutes les parties.", seg: viewSeg("subnav", STATS_SUB, tab) }),
     guide: () => ({ crumb: "Guide du mod", title: esc(GUIDE_SUB[tab].t), sub: "Tout ce que le mod SusMod ajoute au jeu.", seg: viewSeg("subnav", GUIDE_SUB, tab) }),
+    lobbies: () => ({ crumb: "Ranked", title: "Lobbies ouverts", sub: "Les lobbies Ranked hébergés en ce moment avec Sus Launcher. Le code est réservé aux joueurs connectés." }),
     patch: () => ({ crumb: "Nouveautés", title: "Patch notes", sub: `Mod SusMod, site et launcher, du plus récent au plus ancien · version du mod : ${esc(MOD_VERSION)}` }),
   };
   function renderHead() {
@@ -1199,6 +1200,7 @@
         </section>
       </div>
       <div class="home-col">
+        <div id="home-lobbies"></div>
         <section class="card"><h2 style="margin-top:0">Victoires par camp</h2>
           ${[["Coéquipiers", cw.crew, C.crew], ["Imposteurs", cw.imp, C.imp], ["Solos et couples", cw.solo, C.solo]].map(([t, n, c]) =>
             `<div class="camp-line"><div><span>${t}</span><span style="color:${c}">${fmtPct(pct(n, g))}</span></div><div class="bar"><i style="width:${Math.round(100 * (pct(n, g) || 0))}%;background:${c}"></i></div></div>`).join("")}
@@ -1213,6 +1215,7 @@
     bindGo(main);
     bindOpen(main, openRanked);
     bindLauncher(main);
+    if (window.SusLobbies) SusLobbies.homeCard(document.getElementById("home-lobbies"), () => go("lobbies"));
   }
 
   function render() {
@@ -1221,6 +1224,7 @@
     if (tab === "guide") { renderGuide(); return; }
     if (tab === "params") { renderParams(); return; }
     if (tab === "patch") { renderPatch(); return; }
+    if (tab === "lobbies") { if (window.SusLobbies) SusLobbies.render(main); else main.innerHTML = `<div class="empty">Lobbies indisponibles.</div>`; return; }
     if (!S.games.length) {
       main.innerHTML = `<div class="empty">Pas encore de partie enregistrée.<br>Joue une partie en tant que host avec le mod : elle apparaîtra ici.</div>`;
       return;
@@ -1453,12 +1457,17 @@
   document.addEventListener("click", e => { if (!e.target.closest(".gsearch")) gsList.classList.remove("open"); });
   document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); gs.focus(); gs.select(); } });
 
+  // Liens directs vers une page (ex. une notification ouvre ".../#lobbies").
+  const LIENS = ["lobbies", "ranked", "patch", "parties", "joueurs"];
+  window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (LIENS.includes(h) && S) go(h); });
   function start(raw) {
     ALL = prepare(raw);
     SEASON_CACHE.clear();
     RANKED_BUILD.clear();
     computeAll(ALL); // ranked : seulement les parties classees
     S = build(ALL);
+    const lien = location.hash.slice(1);
+    if (LIENS.includes(lien)) tab = lien;
     const last = S.games.length ? fmtDate(S.games[S.games.length - 1].date) : null;
     document.getElementById("info").textContent = S.games.length
       ? `${S.games.length} parties · ${S.players.length} joueurs · dernière partie le ${last}`

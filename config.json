@@ -9,8 +9,8 @@
     "sha256": "f4cc496bd098a0df4164b81e3737297707f13a47c2478dba2f60eefab784817a"
   },
   "launcher": {
-    "version": "0.3.0",
+    "version": "0.3.1",
     "url": "https://bastien1056-ux.github.io/sus-compagnon/telechargement/SusLauncher.exe",
-    "sha256": "cf9c57b3cf379456255d9fa5915b765f9b411f3d46fc4046b4c4d5c72b03ea5e"
+    "sha256": "e67cb87120e0b035b7e7886f6bd19e65406a4fd6c2a28e62bccea03a3202518f"
   }
 }
