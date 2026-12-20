@@ -59,7 +59,12 @@
   const avatar = (name, hex, cls) => `<span class="av ${cls || ""}" style="--pc:${esc(hex || "#888")}">${esc(String(name || "?").charAt(0).toUpperCase())}</span>`;
   /** Dernieres parties : V (victoire) / D (defaite). */
   const formHtml = list => `<span class="form">${list.map(w => `<span class="${w ? "w" : "l"}">${w ? "V" : "D"}</span>`).join("")}</span>`;
-  const seasonName = key => { const [y, m] = key.split("-").map(Number); const s = new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); return s.charAt(0).toUpperCase() + s.slice(1); };
+  /** Nom d'une saison : "Décembre 2026" (beta, un classement par mois), nom donne dans l'espace admin, ou "Intersaison". */
+  const seasonName = key => SusRanked.seasonInfo(key).nom;
+  /** Etiquette courte de la periode : nom de la saison admin, "Saison bêta" (mois d'avant la 1re saison) ou "Intersaison". */
+  const seasonTag = key => { const i = SusRanked.seasonInfo(key); return i.type === "saison" ? i.nom : i.type === "mois" ? "Saison bêta" : "Intersaison"; };
+  /** Ligne d'accroche : "Saison bêta · Décembre 2026", "Saison 1" ou "Intersaison". */
+  const seasonKicker = key => SusRanked.seasonInfo(key).type === "mois" ? "Saison bêta · " + seasonName(key) : seasonTag(key);
   const pointsTip = gp => gp.detail.map(([t, v]) => `${t} ${v >= 0 ? "+" : ""}${v}`).concat(gp.mults.map(([t, m]) => `${t} ×${String(m).replace(".", ",")}`)).join(" · ");
 
   /** Resultats de toutes les saisons (voir SusRanked.computeAll) : RESULTS ("idPartie|uid"), SEASONS, RESET_LOG. */
@@ -639,7 +644,7 @@
         <div class="stat-row"><span>Parties classées</span><b>${rb.games.length}</b></div>
         <div class="stat-row"><span>Joueurs classés</span><b>${placed.length}</b></div>
         <div class="stat-row"><span>En placement</span><b>${unplaced.length}</b></div>
-        <div class="stat-row"><span>${seasonSel === cur ? "Fin de saison" : "Saison"}</span><b>${seasonSel === cur ? "dans " + pl(daysLeft, "jour", "jours") : "terminée"}</b></div></div>`;
+        <div class="stat-row"><span>${seasonSel === cur ? "Fin de saison" : "Saison"}</span><b>${seasonSel === cur ? (daysLeft == null ? "pas de date" : "dans " + pl(daysLeft, "jour", "jours")) : "terminée"}</b></div></div>`;
     main.innerHTML = `
       <div class="toolbar">
         <select id="season" aria-label="Saison">${seasons.map(k => `<option value="${k}" ${k === seasonSel ? "selected" : ""}>${esc(seasonName(k))}${k === cur ? " (en cours)" : ""}</option>`).join("")}</select>
@@ -1072,46 +1077,19 @@
   const MOD_VERSION = "0.5";
   // Vide pour l'instant (choix du joueur, 17/12). Format d'une entree, la plus recente en haut :
   // { d: "17/12/2026", v: "2.0.6", k: "mod" (ou "site"), t: "Titre", items: ["Changement 1", "Changement 2"] }
-  // 1er patch note (17/12, demande du joueur). Jamais de mention du mode dev (secret).
-  // Entree avec "sections" : [{ h: "Buffs", c: "buff" | "nerf", items: [...] }] (17/12 : les roles d'abord, buffs puis nerfs)
-  const PATCH_NOTES = [
-    { d: "17/12/2026", v: "2.0.9", k: "mod", t: "Rôles", sections: [
-      { h: "Buffs", c: "buff", items: [
-        "Joueur de flûte : le délai entre deux flûtes passe de 20 à 15 secondes. Quand il vote pour lui-même, son vote est visible par tous, mais il ne compte pas.",
-        "Enquêteur : son enquête est active dès le début de la partie. Il devient Enquêteur de génie à partir de 70 % de ses tâches.",
-        "Jumeaux : quand l'un meurt, l'autre est toujours prévenu, et il reçoit en plus en message privé, à la réunion, le moment exact de sa mort. La révélation passe de 100 % à 70 % des tâches terminées.",
-        "Espion : si les modificateurs sont activés, il reçoit toujours un modificateur positif. Les pouvoirs des rôles imposteurs ne marchent pas sur lui (par exemple, le Grimeur ne bloque pas le signalement de son corps).",
-        "Task-man : plus de tâches longues, seulement des tâches courtes ou communes sur ses 15 tâches.",
-        "Imposteur (sans rôle) : si les modificateurs sont activés, il a plus de chances de recevoir un modificateur positif.",
-        "Serial killer : son cooldown de kill au départ passe de 27 à 26 secondes.",
-      ] },
-      { h: "Nerfs", c: "nerf", items: [
-        "Bouffon : son vote contre lui-même ne compte plus. Si les modificateurs sont activés, il a 75 % de chances de recevoir un modificateur négatif.",
-        "Maire : son vote double ne compte qu'à partir du moment où il a fait 3 tâches. Avant, son vote compte normalement.",
-        "Voyante : la voyante classique ne reçoit plus le camp du joueur regardé, mais deux rôles : son vrai rôle et un autre au hasard. Si le joueur est imposteur ou solo, l'autre rôle est forcément un rôle coéquipier. Si les communications sont sabotées pendant la réunion, son pouvoir ne marche pas.",
-        "Coéquipier (sans rôle) : si les modificateurs sont activés, il a plus de chances de recevoir un modificateur négatif.",
-      ] },
-      { h: "Refontes", c: "rework", items: [
-        "Blackout : quand il sabote les communications, son cooldown de kill repart à zéro : il peut tuer tout de suite. Le mélange des couleurs et des pseudos pendant les communications n'est plus son pouvoir : il devient un évènement de partie (Grand mélange).",
-        "Grimeur : il passe toujours pour un coéquipier auprès de la Voyante et du Montreur d'ours, et le corps de ses victimes ne peut toujours pas être signalé pendant un moment. En plus, tant qu'il est en vie, son allié imposteur passe aussi pour un coéquipier auprès d'eux une fois sur deux. Et à chacun de ses kills, une chance sur deux que l'Enquêteur de génie n'ait aucune info dessus (ni l'alerte du cadavre, ni les suspects).",
-      ] },
-      { h: "Nouveau rôle", c: "new", items: [
-        "Pingouin (imposteur) : son premier appui sur Tuer enlève sa cible, qui reste collée à lui et le suit partout, à la vue de tous. Il réappuie sur Tuer pour la tuer où il veut. S'il attend trop, elle meurt d'elle-même ; si une réunion commence avant, elle est relâchée vivante. Le host choisit quand l'activer.",
-      ] },
-    ] },
-    { d: "17/12/2026", v: "2.0.9", k: "mod", t: "Nouveautés du mod", items: [
-      "Nouvel évènement de partie : Lune de sang. Pendant la manche suivante, quand les lumières sont coupées, les imposteurs ont un cooldown de kill réduit de moitié et courent plus vite.",
-      "Nouvel évènement de partie : Grand mélange (l'ancien pouvoir du Blackout). Pendant la manche suivante, si les communications sont sabotées, tout le monde échange de couleur, de tenue et de pseudo.",
-      "Couple : quand un amoureux est éjecté, l'autre meurt aussi, mais sans laisser de corps (avant, son cadavre apparaissait à la table de réunion).",
-      "Pour le host : tous les temps des rôles se règlent maintenant à la seconde près dans le menu du mod.",
-    ] },
-    { d: "17/12/2026", k: "site", t: "Nouveautés du site", items: [
-      "Le Ranked passe en bêta : les règles des points peuvent encore changer.",
-      "Nouvel onglet « Rôles » : chaque rôle expliqué en bref. Clique sur la tablette d'un rôle pour voir tous ses réglages possibles.",
-      "L'ancien « Guide du mod » devient « Paramètres divers » : modificateurs, modes de jeu, évènements et commandes du chat.",
-      "Nouvel onglet « Patch notes » : les nouveautés du mod et du site, de la plus récente à la plus ancienne.",
-    ] },
-  ];
+  // Patch notes : ecrits et publies depuis l'espace admin (table patch_notes), recus avec /donnees (20/12/2026).
+  // Format interne : { d: "17/12/2026", v: version, k: "mod" | "site" | "launcher", t: titre, sections: [{ h, c, items }] }.
+  let PATCH_NOTES = [];
+  const PATCH_TYPES = { mod: "Mod", site: "Site", launcher: "Launcher" };
+  function setPatchNotes(list) {
+    PATCH_NOTES = (Array.isArray(list) ? list : []).filter(p => p && typeof p.titre === "string" && Array.isArray(p.sections)).map(p => ({
+      d: /^\d{4}-\d{2}-\d{2}$/.test(p.jour || "") ? p.jour.slice(8, 10) + "/" + p.jour.slice(5, 7) + "/" + p.jour.slice(0, 4) : String(p.jour || ""),
+      v: p.version || "", k: PATCH_TYPES[p.type] ? p.type : "mod", t: p.titre,
+      sections: p.sections.filter(x => x && Array.isArray(x.items)).map(x => ({ h: String(x.h || ""), c: String(x.c || ""), items: x.items.map(String) })),
+    }));
+  }
+  const patchLabel = p => PATCH_TYPES[p.k] + (p.v ? " " + p.v : "");
+  const patchColor = p => p.k === "site" ? "var(--gold)" : p.k === "launcher" ? "var(--modcrew)" : "var(--crew)";
   function renderPatch() {
     if (!PATCH_NOTES.length) {
       main.innerHTML = `<div class="empty">Pas encore de patch notes.<br>Les prochaines nouveautés du mod et du site apparaîtront ici.</div>`;
@@ -1119,9 +1097,9 @@
     }
     main.innerHTML = `
       <div class="patches">${PATCH_NOTES.map(p => `<div class="patch ${p.k}">
-        <div class="patch-head"><span class="tag" style="color:${p.k === "site" ? "var(--gold)" : "var(--crew)"}">${p.k === "site" ? "Site" : "Mod " + esc(p.v)}</span>
+        <div class="patch-head"><span class="tag" style="color:${patchColor(p)}">${esc(patchLabel(p))}</span>
           <b>${esc(p.t)}</b><span class="muted small when">${esc(p.d)}</span></div>
-        ${(p.sections || [{ items: p.items || [] }]).map(s => `${s.h ? `<h4 class="patch-sec ${s.c || ""}">${esc(s.h)}</h4>` : ""}
+        ${p.sections.map(s => `${s.h ? `<h4 class="patch-sec ${esc(s.c)}">${esc(s.h)}</h4>` : ""}
           <ul>${s.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`).join("")}</div>`).join("")}</div>`;
   }
 
@@ -1130,15 +1108,17 @@
   const GUIDE_SUB = { guide: { t: "Rôles" }, params: { t: "Paramètres divers" } };
   let statsSub = "classements", guideSub = "guide";
   const groupOf = t => STATS_SUB[t] ? "stats" : GUIDE_SUB[t] ? "guide" : t;
-  const daysToSeasonEnd = () => { const now = new Date(), end = new Date(now.getFullYear(), now.getMonth() + 1, 1); return Math.ceil((end - now) / 86400000); };
+  /** Jours avant la fin de la saison en cours (heure de Paris), ou null s'il n'y a pas de date de fin (intersaison sans saison prevue). */
+  const daysToSeasonEnd = () => { const i = SusRanked.seasonInfo(currentSeason()); return i.finIso ? Math.max(0, Math.ceil((Date.parse(i.finIso) - Date.now()) / 86400000)) : null; };
+  const seasonEndText = () => { const d = daysToSeasonEnd(); return d == null ? "pas de date de fin" : "fin de saison dans " + pl(d, "jour", "jours"); };
   const PAGES = {
-    ranked: () => ({ crumb: "Ranked · <b>Saison bêta</b>", title: `Classement · <em>${esc(seasonName(seasonSel || currentSeason()))}</em>`,
-      sub: `Seules les parties classées comptent · fin de saison dans ${pl(daysToSeasonEnd(), "jour", "jours")}` }),
+    ranked: () => ({ crumb: `Ranked · <b>${esc(seasonTag(seasonSel || currentSeason()))}</b>`, title: `Classement · <em>${esc(seasonName(seasonSel || currentSeason()))}</em>`,
+      sub: `Seules les parties classées comptent · ${seasonEndText()}` }),
     joueurs: () => ({ crumb: "Statistiques", title: "Joueurs", sub: "Toutes les parties, classées et amicales. Clique sur un joueur pour sa fiche." }),
     parties: () => ({ crumb: "Historique", title: "Parties", sub: "De la plus récente à la plus ancienne. Clique sur une partie pour le détail." }),
     stats: () => ({ crumb: "Statistiques", title: esc(STATS_SUB[tab].t), sub: "Records, couleurs, camps et rôles sur toutes les parties.", seg: viewSeg("subnav", STATS_SUB, tab) }),
     guide: () => ({ crumb: "Guide du mod", title: esc(GUIDE_SUB[tab].t), sub: "Tout ce que le mod SusMod ajoute au jeu.", seg: viewSeg("subnav", GUIDE_SUB, tab) }),
-    patch: () => ({ crumb: "Nouveautés", title: "Patch notes", sub: `Mod SusMod et site, du plus récent au plus ancien · version du mod : ${esc(MOD_VERSION)}` }),
+    patch: () => ({ crumb: "Nouveautés", title: "Patch notes", sub: `Mod SusMod, site et launcher, du plus récent au plus ancien · version du mod : ${esc(MOD_VERSION)}` }),
   };
   function renderHead() {
     const g = groupOf(tab);
@@ -1192,13 +1172,13 @@
     main.innerHTML = `
     <section class="hero">
       <div>
-        <div class="kicker">Saison bêta · ${esc(seasonName(cur))}</div>
+        <div class="kicker">${esc(seasonKicker(cur))}</div>
         <h1>Ton rang. Tes stats.<br><em>Chaque partie compte.</em></h1>
         <p>Les parties hébergées avec le mod SusMod sont enregistrées ici. Les parties classées font grimper ton rang, de Cuivre jusqu'à Sus Légende.</p>
         <div class="hero-cta"><button class="btn btn-gold" data-go="ranked">Voir le classement</button><button class="btn btn-ghost" data-go="joueurs">Tous les joueurs</button></div>
         <div class="hero-stats">
           <div><b>${g}</b><span>parties</span></div><div><b>${ranked}</b><span>classées</span></div>
-          <div><b>${S.players.length}</b><span>joueurs</span></div><div><b>${daysToSeasonEnd()} j</b><span>fin de saison</span></div>
+          <div><b>${S.players.length}</b><span>joueurs</span></div><div><b>${daysToSeasonEnd() == null ? "–" : daysToSeasonEnd() + " j"}</b><span>fin de saison</span></div>
         </div>
       </div>
       <div class="hero-card">
@@ -1225,7 +1205,7 @@
           <div class="note-line">Sur les ${g} parties enregistrées.</div>
         </section>
         ${patch ? `<section class="card"><div class="card-head"><h2>Dernier patch</h2><button data-go="patch">Patch notes ›</button></div>
-          <div class="muted small">${esc(patch.d)} · ${patch.k === "site" ? "Site" : "Mod " + esc(patch.v)}</div>
+          <div class="muted small">${esc(patch.d)} · ${esc(patchLabel(patch))}</div>
           <div style="font-family:Sora;font-weight:600;margin-top:4px">${esc(patch.t)}</div></section>` : ""}
         ${promoCard("Sus Launcher", "Héberge tes propres parties classées : le launcher installe SusMod en un clic et le garde à jour.")}
       </div>
@@ -1262,11 +1242,184 @@
   bindLauncher(document.querySelector(".topbar"));
   document.getElementById("launcher-btn").setAttribute("data-launcher", "");
   document.getElementById("launcher-btn").addEventListener("click", e => { e.preventDefault(); launcherInfo(); });
-  document.getElementById("login").addEventListener("click", () => {
-    showSheet(`<header><h2 style="margin:0">Comptes joueurs</h2><button class="close" id="close">Fermer</button></header>
-      <p class="muted" style="margin:14px 0 0">Les comptes arrivent bientôt : connexion avec Discord ou par e-mail, puis lien avec ton code ami en tapant une commande dans un lobby classé.</p>`);
-    document.getElementById("sheet").classList.add("small");
-  });
+  // ---------------------------------------------------------------- comptes joueurs (phase 3, 20/12/2026)
+  // Connexion (Discord ou code par e-mail) avec auth.js, puis "Mon compte" : joueur lie, code /lier, suppression.
+  const loginBtn = document.getElementById("login");
+  const AUTH = window.SusAuth;
+  let moi = null; // reponse de l'API compte (action "moi") : { identite, compte, liaison }
+  const sheetSmall = () => document.getElementById("sheet").classList.add("small");
+  const sheetHead = t => `<header><h2 style="margin:0">${esc(t)}</h2><button class="close" id="close">Fermer</button></header>`;
+  const authMsg = (txt, ok) => { const el = document.getElementById("auth-msg"); if (el) { el.textContent = txt || ""; el.className = "auth-msg" + (ok ? " ok" : ""); } };
+  function majBouton() {
+    loginBtn.textContent = AUTH && AUTH.connecte() ? "Mon compte" : "Se connecter";
+    loginBtn.title = "";
+  }
+
+  function openLogin(erreur) {
+    if (!AUTH || !AUTH.configure()) { // auth.js pas encore charge par la page : comme avant (comptes "bientot")
+      showSheet(`${sheetHead("Comptes joueurs")}<p class="muted" style="margin:14px 0 0">Les comptes arrivent bientôt : connexion avec Discord ou par e-mail, puis lien avec ton code ami en tapant une commande dans un lobby classé.</p>`);
+      sheetSmall();
+      return;
+    }
+    showSheet(`${sheetHead("Se connecter")}
+      <p class="muted" style="margin:14px 0 18px">Ton compte relie Sus Compagnon à ton joueur dans le jeu : ton rang, ton profil, et bientôt les lobbies Ranked. Rien de ton compte n'est affiché publiquement.</p>
+      <button class="btn auth-discord" id="auth-discord">${DISCORD_ICON}Continuer avec Discord</button>
+      <div class="auth-sep"><span>ou par e-mail</span></div>
+      <form class="auth-form" id="auth-mail" novalidate>
+        <input type="email" id="auth-email" placeholder="ton@adresse.fr" autocomplete="email" required>
+        <button class="btn btn-gold" type="submit">Recevoir un code</button>
+      </form>
+      <form class="auth-form" id="auth-code" novalidate hidden>
+        <input type="text" id="auth-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code à 6 chiffres" required>
+        <button class="btn btn-gold" type="submit">Valider</button>
+        <button class="btn btn-ghost" type="button" id="auth-retour">Changer d'adresse</button>
+      </form>
+      <p class="auth-msg" id="auth-msg" role="status"></p>
+      <p class="muted" style="font-size:12px;margin:14px 0 0">En te connectant, tu acceptes notre <a href="vie-privee.html">politique de vie privée</a>.</p>`);
+    sheetSmall();
+    if (erreur) authMsg(erreur);
+    if (!AUTH || !AUTH.configure()) { authMsg("La connexion n'est pas encore activée."); return; }
+    let email = "";
+    document.getElementById("auth-discord").addEventListener("click", () => {
+      authMsg("Redirection vers Discord…", true);
+      AUTH.connexionDiscord().catch(e => authMsg(e.message));
+    });
+    document.getElementById("auth-mail").addEventListener("submit", async e => {
+      e.preventDefault();
+      email = document.getElementById("auth-email").value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { authMsg("Adresse e-mail invalide."); return; }
+      authMsg("Envoi du code…", true);
+      try {
+        await AUTH.envoyerCode(email);
+        document.getElementById("auth-mail").hidden = true;
+        document.getElementById("auth-code").hidden = false;
+        document.getElementById("auth-otp").focus();
+        authMsg(`Code envoyé à ${email}. Regarde aussi dans les spams.`, true);
+      } catch (err) { authMsg(err.message); }
+    });
+    document.getElementById("auth-code").addEventListener("submit", async e => {
+      e.preventDefault();
+      const code = document.getElementById("auth-otp").value.replace(/\D/g, "");
+      if (code.length !== 6) { authMsg("Le code fait 6 chiffres."); return; }
+      authMsg("Vérification…", true);
+      try { await AUTH.verifierCode(email, code); await chargerMoi(); openAccount(); }
+      catch (err) { authMsg(err.message); }
+    });
+    document.getElementById("auth-retour").addEventListener("click", () => {
+      document.getElementById("auth-code").hidden = true;
+      document.getElementById("auth-mail").hidden = false;
+      authMsg("");
+    });
+  }
+
+  async function chargerMoi() {
+    moi = await AUTH.compte("moi");
+    majBouton();
+    return moi;
+  }
+
+  /** Bloc "Mon joueur" : rang de la saison en cours si le joueur lie a des parties classees. */
+  function blocJoueur(l) {
+    const p = S && S.byUid.get(l.uid);
+    const nom = p ? p.name : (l.nom_en_jeu || "Joueur");
+    const rk = S ? seasonFor(currentSeason()).find(x => x.uid === l.uid) : null;
+    const rangTxt = rk ? `${badge(rk.rank)} <span class="muted">${rk.pts} points${rk.placed ? "" : " · en placement"}</span>` : `<span class="muted">Pas encore de partie classée cette saison.</span>`;
+    return `<div class="acc-player">
+        ${avatar(nom, p ? p.fav.hex : "#888", "big")}
+        <div><div class="acc-name">${esc(nom)}</div><div class="acc-rank">${rangTxt}</div>
+        <div class="muted" style="font-size:12px;margin-top:4px">Lié le ${esc(fmtDate(l.lie_le))}${p ? ` · ${pl(p.games, "partie", "parties")}` : ""}</div></div>
+      </div>
+      <div class="acc-actions">
+        ${p ? `<button class="btn btn-gold" id="acc-profil">Voir mon profil</button>` : ""}
+        ${rk ? `<button class="btn" id="acc-rang">Voir mon rang</button>` : ""}
+        <button class="btn btn-ghost" id="acc-delier">Délier</button>
+      </div>`;
+  }
+
+  function openAccount() {
+    if (!moi) { openLogin(); return; }
+    const id = moi.identite || {}, l = moi.liaison;
+    showSheet(`${sheetHead("Mon compte")}
+      <p class="muted" style="margin:10px 0 0">Connecté ${id.fournisseur === "discord" ? "avec Discord" : "par e-mail"} : <b style="color:var(--text)">${esc(id.nom || "")}</b></p>
+      <section class="acc-sec"><h3>Mon joueur</h3>
+        ${l ? blocJoueur(l) : `<p class="muted" style="margin:0 0 12px">Ton compte n'est pas encore lié à ton joueur dans Among Us.</p>
+          <div id="acc-code"><button class="btn btn-gold" id="acc-lier">Lier mon compte au jeu</button></div>`}
+      </section>
+      <p class="auth-msg" id="auth-msg" role="status"></p>
+      <section class="acc-sec acc-bas">
+        <button class="btn btn-ghost" id="acc-deco">Se déconnecter</button>
+        <a class="btn btn-ghost" href="vie-privee.html">Vie privée</a>
+        <button class="btn btn-ghost acc-danger" id="acc-suppr">Supprimer mon compte</button>
+      </section>`);
+    sheetSmall();
+    const on = (sel, f) => { const el = document.getElementById(sel); if (el) el.addEventListener("click", f); };
+    on("acc-profil", () => openPlayer(l.uid));
+    on("acc-rang", () => openRanked(l.uid));
+    on("acc-delier", async () => {
+      if (!confirm("Délier ton compte de ce joueur ? Tu pourras le relier avec un nouveau code.")) return;
+      try { await AUTH.compte("delier"); await chargerMoi(); openAccount(); } catch (e) { authMsg(e.message); }
+    });
+    on("acc-lier", async () => {
+      authMsg("Création du code…", true);
+      try {
+        const c = await AUTH.compte("code_liaison");
+        document.getElementById("acc-code").innerHTML = `
+          <div class="acc-code-box"><div class="muted" style="font-size:12px">Ton code (valable ${c.minutes} minutes, une seule fois)</div>
+            <div class="acc-code-val">${esc(c.code)}</div></div>
+          <ol class="acc-steps">
+            <li>Rejoins un lobby hébergé avec <b>SusMod</b> (un lobby Ranked, par exemple).</li>
+            <li>Tape dans le chat : <code>/lier ${esc(c.code)}</code> (seul le host le voit).</li>
+            <li>SusMod te répond en privé. Reviens ici et clique sur « C'est fait ».</li>
+          </ol>
+          <button class="btn btn-gold" id="acc-verif">C'est fait</button>`;
+        authMsg("");
+        on("acc-verif", async () => {
+          try { await chargerMoi(); if (moi.liaison) openAccount(); else authMsg("Pas encore lié. Vérifie le code tapé dans le jeu, puis réessaie."); }
+          catch (e) { authMsg(e.message); }
+        });
+      } catch (e) { authMsg(e.message); }
+    });
+    on("acc-deco", async () => { await AUTH.deconnexion(); moi = null; majBouton(); closeModal(); });
+    on("acc-suppr", () => openSuppression());
+  }
+
+  function openSuppression() {
+    showSheet(`${sheetHead("Supprimer mon compte")}
+      <p class="muted" style="margin:14px 0 8px">Ton compte Sus Compagnon, sa liaison à ton joueur et tes codes seront <b style="color:var(--text)">effacés tout de suite et définitivement</b>.</p>
+      <p class="muted" style="margin:0 0 14px">Tes parties restent dans les statistiques, avec ton pseudo en jeu, comme pour tous les joueurs sans compte.</p>
+      <form class="auth-form" id="suppr-form" novalidate>
+        <input type="text" id="suppr-conf" placeholder="Tape SUPPRIMER" autocomplete="off">
+        <button class="btn acc-danger-plein" type="submit">Supprimer définitivement</button>
+        <button class="btn btn-ghost" type="button" id="suppr-annuler">Annuler</button>
+      </form>
+      <p class="auth-msg" id="auth-msg" role="status"></p>`);
+    sheetSmall();
+    document.getElementById("suppr-annuler").addEventListener("click", openAccount);
+    document.getElementById("suppr-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      if (document.getElementById("suppr-conf").value.trim() !== "SUPPRIMER") { authMsg("Tape SUPPRIMER en majuscules pour confirmer."); return; }
+      authMsg("Suppression…", true);
+      try {
+        await AUTH.compte("supprimer", { confirmation: "SUPPRIMER" });
+        await AUTH.deconnexion();
+        moi = null; majBouton();
+        showSheet(`${sheetHead("Compte supprimé")}<p class="muted" style="margin:14px 0 0">Ton compte et sa liaison sont effacés. Tu peux en recréer un quand tu veux.</p>`);
+        sheetSmall();
+      } catch (err) { authMsg(err.message); }
+    });
+  }
+
+  const DISCORD_ICON = `<svg width="18" height="14" viewBox="0 0 71 55" aria-hidden="true"><path fill="currentColor" d="M60.1 4.9A58.5 58.5 0 0 0 45.6.4a40 40 0 0 0-1.8 3.7 54 54 0 0 0-16.2 0A39 39 0 0 0 25.8.4 58.4 58.4 0 0 0 11.3 4.9C2.1 18.6-.4 32 .9 45.2a58.8 58.8 0 0 0 17.9 9 43 43 0 0 0 3.8-6.2 38 38 0 0 1-6-2.9l1.5-1.1a42 42 0 0 0 35.8 0l1.5 1.1a38 38 0 0 1-6 2.9 43 43 0 0 0 3.8 6.2 58.6 58.6 0 0 0 17.9-9c1.5-15.3-2.6-28.6-11-40.3ZM23.7 37.1c-3.5 0-6.4-3.2-6.4-7.1s2.8-7.1 6.4-7.1 6.5 3.2 6.4 7.1c0 3.9-2.8 7.1-6.4 7.1Zm23.6 0c-3.5 0-6.4-3.2-6.4-7.1s2.8-7.1 6.4-7.1 6.5 3.2 6.4 7.1c0 3.9-2.8 7.1-6.4 7.1Z"/></svg>`;
+
+  loginBtn.addEventListener("click", () => { if (AUTH && AUTH.connecte()) { if (moi) openAccount(); else chargerMoi().then(openAccount).catch(e => openLogin(e.message)); } else openLogin(); });
+  if (AUTH) {
+    AUTH.onChange(majBouton);
+    AUTH.demarrer().then(({ session, erreur }) => {
+      majBouton();
+      if (erreur) openLogin(erreur);
+      else if (session) chargerMoi().then(() => { if (new URLSearchParams(location.search).has("compte")) openAccount(); }).catch(e => console.warn("compte :", e.message));
+    });
+  }
 
   // ---------------------------------------------------------------- recherche de joueur (barre du haut)
   const gs = document.getElementById("gsearch"), gsList = document.getElementById("gsearch-list");
@@ -1320,7 +1473,13 @@
   if (window.SUS_CONFIG && SUS_CONFIG.api) {
     fetch(SUS_CONFIG.api.replace(/\/+$/, "") + "/donnees", { cache: "no-store" })
       .then(r => { if (!r.ok) throw new Error("le serveur a répondu " + r.status); return r.json(); })
-      .then(d => start(d.parties))
+      .then(d => {
+        SusRanked.setSeasons(d.saisons); // saisons a dates libres (avant tout calcul Ranked)
+        setPatchNotes(d.patchNotes);
+        const pill = document.getElementById("season-pill");
+        if (pill) pill.textContent = seasonTag(currentSeason());
+        start(d.parties);
+      })
       .catch(fail);
   }
   else start([]);

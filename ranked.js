@@ -104,15 +104,85 @@
   const LOSS_PTS = { "Coéquipier": -10, "Imposteur": -6, "Solo": -6, "Neutre": -6, "Couple": -6 };
   const rankOf = pts => RANKS.slice().reverse().find(r => pts >= r.min) || RANKS[0];
 
-  /** Saison = mois calendaire, a l'heure de Paris. Cle "AAAA-MM". */
-  const PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit" });
+  // ------------------------------------------------------------ saisons (20/12/2026 : dates libres fixees dans l'espace admin)
+  // Saison admin = { nom, debut, fin } avec debut et fin = jours "AAAA-MM-JJ" a l'heure de Paris, fin COMPRISE.
+  // Cle d'une partie (toujours triable par ordre alphabetique = ordre chronologique) :
+  //   - avant le debut de la 1re saison admin : le mois, "AAAA-MM" (comme avant : la beta garde son classement) ;
+  //   - dans une saison admin : son jour de debut, "AAAA-MM-JJ" ;
+  //   - apres la 1re saison admin mais hors de toute saison : intersaison, cle = lendemain de la fin de la saison
+  //     precedente, "AAAA-MM-JJ" (ne peut pas etre le debut d'une saison, sinon il n'y aurait pas de trou).
+  // Sans saison admin (setSeasons jamais appele, ou liste vide) : saisons d'un mois, comportement d'origine.
+  const PARIS_JOUR = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
+  const JOUR_RE = /^\d{4}-\d{2}-\d{2}$/;
+  /** Jour "AAAA-MM-JJ" a l'heure de Paris d'une date (objet Date valide). */
+  function parisDay(d) {
+    const parts = PARIS_JOUR.formatToParts(d), v = t => parts.find(p => p.type === t).value;
+    return v("year") + "-" + v("month") + "-" + v("day");
+  }
+  /** Jour suivant / precedent d'un jour "AAAA-MM-JJ" (calcul en UTC, sans fuseau). */
+  const shiftDay = (day, n) => new Date(Date.parse(day + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+  /** Instant (ISO) de minuit a Paris au debut du jour donne : 22 h ou 23 h UTC la veille selon l'heure d'ete. */
+  function parisMidnight(day) {
+    let t = Date.parse(day + "T00:00:00Z") - 2 * 3600000;
+    if (parisDay(new Date(t)) !== day) t += 3600000;
+    return new Date(t).toISOString();
+  }
+
+  let ADMIN_SEASONS = []; // triees par debut, sans chevauchement
+  /** Saisons admin (liste de l'API). Les entrees invalides ou qui chevauchent une saison precedente sont ignorees. */
+  function setSeasons(list) {
+    const ok = (Array.isArray(list) ? list : [])
+      .filter(s => s && typeof s.debut === "string" && typeof s.fin === "string" && JOUR_RE.test(s.debut) && JOUR_RE.test(s.fin) && s.debut <= s.fin)
+      .map(s => ({ nom: String(s.nom || "Saison").slice(0, 60), debut: s.debut, fin: s.fin }))
+      .sort((a, b) => (a.debut < b.debut ? -1 : a.debut > b.debut ? 1 : 0));
+    ADMIN_SEASONS = [];
+    for (const s of ok) if (!ADMIN_SEASONS.length || s.debut > ADMIN_SEASONS[ADMIN_SEASONS.length - 1].fin) ADMIN_SEASONS.push(s);
+    return ADMIN_SEASONS.length;
+  }
+  const adminSeasons = () => ADMIN_SEASONS.map(s => Object.assign({}, s));
+
+  /** Cle de saison d'une date (voir plus haut). "?" si la date est invalide. */
   const seasonKey = iso => {
     const d = new Date(iso);
     if (isNaN(d)) return "?";
-    const parts = PARIS.formatToParts(d);
-    const y = parts.find(p => p.type === "year").value, m = parts.find(p => p.type === "month").value;
-    return y + "-" + m;
+    const day = parisDay(d);
+    if (ADMIN_SEASONS.length && day >= ADMIN_SEASONS[0].debut) {
+      let prev = null;
+      for (const s of ADMIN_SEASONS) {
+        if (day < s.debut) break;
+        if (day <= s.fin) return s.debut;
+        prev = s;
+      }
+      return shiftDay(prev.fin, 1); // intersaison
+    }
+    return day.slice(0, 7);
   };
+
+  const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  /**
+   * Infos d'une cle de saison : { cle, type: "mois" | "saison" | "intersaison", nom, debut, fin, finIso }.
+   * debut / fin = jours "AAAA-MM-JJ" (fin comprise ; null si pas encore de fin connue), finIso = instant de fin (minuit
+   * a Paris le lendemain de fin), ou null. Un mois coupe par le debut de la 1re saison admin s'arrete la veille.
+   */
+  function seasonInfo(key) {
+    const k = String(key || "");
+    if (/^\d{4}-\d{2}$/.test(k)) {
+      const y = +k.slice(0, 4), m = +k.slice(5, 7);
+      let fin = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); // dernier jour du mois
+      const first = ADMIN_SEASONS[0];
+      if (first && first.debut.slice(0, 7) === k) fin = shiftDay(first.debut, -1);
+      const nom = (MOIS[m - 1] || "?") + " " + y;
+      return { cle: k, type: "mois", nom: nom.charAt(0).toUpperCase() + nom.slice(1), debut: k + "-01", fin, finIso: parisMidnight(shiftDay(fin, 1)) };
+    }
+    const s = ADMIN_SEASONS.find(x => x.debut === k);
+    if (s) return { cle: k, type: "saison", nom: s.nom, debut: s.debut, fin: s.fin, finIso: parisMidnight(shiftDay(s.fin, 1)) };
+    if (JOUR_RE.test(k)) {
+      const next = ADMIN_SEASONS.find(x => x.debut > k);
+      const fin = next ? shiftDay(next.debut, -1) : null;
+      return { cle: k, type: "intersaison", nom: "Intersaison", debut: k, fin, finIso: fin ? parisMidnight(next.debut) : null };
+    }
+    return { cle: k, type: "?", nom: k, debut: null, fin: null, finIso: null };
+  }
 
   // Cout de lancement a partir de Platine. Grand Maitre (et donc Sus Legende) : meme cout que Maitre, en attendant une decision.
   const ENTRY_COST = { "Platine": 10, "Diamant": 15, "Maître": 20, "Grand Maître": 20 };
@@ -186,7 +256,7 @@
    * games : parties passees par prepare() (triees par date). nowIso : date de calcul (par defaut maintenant).
    * Renvoie { results, seasons, resetLog } :
    *   results  : Map "idPartie|uid" -> { total, detail, mults, before, after }
-   *   seasons  : Map "AAAA-MM" -> Map uid -> etat du joueur dans la saison
+   *   seasons  : Map cle de saison ("AAAA-MM" ou "AAAA-MM-JJ", voir seasonKey) -> Map uid -> etat du joueur dans la saison
    *   resetLog : Map uid -> [{ date, gain }] (remises a zero, pour le resume personnel)
    */
   function computeAll(games, nowIso) {
@@ -264,7 +334,7 @@
   root.SusRanked = Object.freeze({
     IMP_MODS, clean, prepare, sanitizeGame,
     RANKS, LEGEND, LEGEND_TOP, LEGEND_MIN, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS,
-    rankOf, nextRank, seasonKey, streakMul, lossMul, t1Victim, badGame, gamePoints,
+    rankOf, nextRank, seasonKey, setSeasons, adminSeasons, seasonInfo, parisDay, parisMidnight, shiftDay, streakMul, lossMul, t1Victim, badGame, gamePoints,
     computeAll, computeSeason, standings,
   });
 })(typeof globalThis !== "undefined" ? globalThis : this);

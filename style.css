@@ -321,7 +321,8 @@
   .patch ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
   .patch li { margin: 4px 0; }
   .patch-sec { margin: 14px 0 0; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: var(--faint); }
-  .patch-sec.buff { color: var(--good); } .patch-sec.nerf { color: var(--bad); } .patch-sec.new { color: var(--gold); } .patch-sec.rework { color: #7aa7ff; }
+  .patch-sec.buff { color: var(--good); } .patch-sec.nerf { color: var(--bad); } .patch-sec.new { color: var(--gold); } .patch-sec.rework { color: #7aa7ff; } .patch-sec.fix { color: var(--neutral); }
+  .patch.launcher { border-left-color: var(--modcrew); }
 
   /* ------------------------------------------------------------ mode dev (lien secret du host) */
   .dev-intro { border-left: 3px solid var(--dev); }

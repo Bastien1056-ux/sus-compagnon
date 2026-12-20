@@ -61,6 +61,8 @@
     attente: ["Modération", "Parties en attente", "Parties à vérifier : host pas encore de confiance, contrôles automatiques, ou demande de classement du host."],
     prereglage: ["Ranked", "Préréglage Ranked", "Le préréglage actif est vérifié par le mod de chaque host au lancement d'une partie classée."],
     hosts: ["Hosts", "Hosts", "Certifié = peut héberger du Ranked. Vérifier ses parties = elles passent en attente. Actif = sa clé fonctionne."],
+    saisons: ["Ranked", "Saisons", "Chaque saison a ses dates. Le classement repart de zéro au début de chaque saison."],
+    patch: ["Site", "Patch notes", "Les nouveautés du mod, du site et du launcher, affichées sur Sus Compagnon dès qu'elles sont publiées."],
     journal: ["Historique", "Journal", "Les 100 dernières actions faites dans l'espace admin."],
   };
   function render() {
@@ -68,7 +70,7 @@
     const [crumb, title, sub] = PAGES[tab];
     head.innerHTML = `<div class="crumbs">${esc(crumb)}</div><div class="pagehead-row"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div></div>`;
     main.innerHTML = `<div class="empty">Chargement…</div>`;
-    ({ attente: renderAttente, prereglage: renderPrereglage, hosts: renderHosts, journal: renderJournal })[tab]()
+    ({ attente: renderAttente, prereglage: renderPrereglage, hosts: renderHosts, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
       .catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
   }
 
@@ -162,6 +164,158 @@
         $("h-add-err").textContent = "";
       } catch (e) { $("h-add-err").textContent = e.message; }
     });
+  }
+
+  // ------------------------------------------------------------ saisons (dates libres, heure de Paris, fin comprise)
+  const fmtJour = j => { if (!j) return "–"; const d = new Date(j + "T12:00:00Z"); return isNaN(d) ? esc(j) : d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
+  const nbJours = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000) + 1;
+  const pl = (n, un, plusieurs) => n + " " + (n > 1 ? plusieurs : un);
+
+  async function renderSaisons() {
+    const list = await api("saisons");
+    const R = window.SusRanked;
+    R.setSeasons(list);
+    const now = new Date().toISOString(), today = R.parisDay(new Date());
+    const cur = R.seasonInfo(R.seasonKey(now));
+    const reste = cur.finIso ? Math.ceil((Date.parse(cur.finIso) - Date.now()) / 86400000) : null;
+    const etat = s => s.fin < today ? ["past", "terminée"] : s.debut > today ? ["next", "à venir"] : ["now", "en cours"];
+    const enCours = cur.type === "saison" ? `<b style="color:var(--good)">${esc(cur.nom)}</b>, du ${fmtJour(cur.debut)} au ${fmtJour(cur.fin)} · fin dans ${pl(reste, "jour", "jours")}.`
+      : cur.type === "mois" ? `<b style="color:var(--gold2)">Saison bêta</b> : un classement par mois (${esc(cur.nom)}, fin dans ${pl(reste, "jour", "jours")}).`
+      : `<b style="color:var(--gold2)">Intersaison</b> : aucune saison en cours.${cur.fin ? ` La prochaine commence le ${fmtJour(R.shiftDay(cur.fin, 1))}.` : " Aucune saison prévue."} Les parties classées comptent dans un classement d'intersaison.`;
+    main.innerHTML = `
+      <div class="adm-card"><h3>En ce moment</h3><div class="adm-meta">${enCours}</div></div>
+      ${list.length ? `<div class="scroll"><table class="plain"><thead><tr><th class="left">Saison</th><th>Début</th><th>Fin (comprise)</th><th>Durée</th><th>Parties classées</th><th>État</th><th></th></tr></thead><tbody>
+        ${list.slice().reverse().map(s => { const [c, t] = etat(s); return `<tr data-id="${esc(s.id)}"><td class="left"><b>${esc(s.nom)}</b></td><td>${fmtJour(s.debut)}</td><td>${fmtJour(s.fin)}</td>
+          <td>${pl(nbJours(s.debut, s.fin), "jour", "jours")}</td><td>${s.classees} <span class="muted small">/ ${s.parties}</span></td><td><span class="state ${c}">${t}</span></td>
+          <td><button class="linkbtn" data-edit>Modifier</button> <button class="linkbtn" data-del>Supprimer</button></td></tr>`; }).join("")}
+        </tbody></table></div><div class="err" id="s-err"></div>`
+        : `<div class="empty">Aucune saison pour l'instant : on est dans la saison bêta (un classement par mois).</div>`}
+      <div class="adm-card" style="margin-top:16px" id="s-form"><h3 id="s-titre">Nouvelle saison</h3>
+        <div class="adm-meta">Dates à l'heure de Paris. La saison commence à minuit le jour du début et se termine à minuit le soir du jour de fin. Deux saisons ne peuvent pas se chevaucher. Avant la première saison : un classement par mois (bêta). Entre deux saisons : intersaison.</div>
+        <div class="form-grid">
+          <label>Nom<input id="s-nom" placeholder="Saison 1" maxlength="60"></label>
+          <label>Début<input id="s-debut" type="date"></label>
+          <label>Fin (comprise)<input id="s-fin" type="date"></label>
+        </div>
+        <div id="s-apercu"></div>
+        <div class="adm-actions"><button class="btn btn-ghost" id="s-voir">Aperçu</button><button class="btn btn-gold" id="s-ok">Créer la saison</button><button class="btn btn-ghost" id="s-annuler" hidden>Annuler</button></div>
+        <div class="err" id="s-form-err"></div></div>`;
+
+    let editId = null;
+    const champs = () => ({ id: editId || undefined, nom: $("s-nom").value, debut: $("s-debut").value, fin: $("s-fin").value });
+    async function apercu() {
+      const r = await api("saison_apercu", champs());
+      const passe = $("s-debut").value <= today;
+      $("s-apercu").innerHTML = r.chevauche.length
+        ? `<div class="warn">Ces dates chevauchent : ${r.chevauche.map(esc).join(", ")}.</div>`
+        : `<div class="reason">${pl(r.parties, "partie", "parties")} déjà jouée${r.parties > 1 ? "s" : ""} dans ces dates, dont ${r.classees} classée${r.classees > 1 ? "s" : ""}.</div>`
+          + (r.classees && passe ? `<div class="warn">Ces ${r.classees} parties classées vont changer de saison : le classement de cette période sera recalculé (les points repartent de zéro au début de la saison).</div>` : "");
+      return r;
+    }
+    const reset = () => { editId = null; $("s-titre").textContent = "Nouvelle saison"; $("s-ok").textContent = "Créer la saison"; $("s-annuler").hidden = true;
+      $("s-nom").value = ""; $("s-debut").value = ""; $("s-fin").value = ""; $("s-apercu").innerHTML = ""; $("s-form-err").textContent = ""; };
+    $("s-voir").addEventListener("click", () => apercu().then(() => { $("s-form-err").textContent = ""; }).catch(e => { $("s-form-err").textContent = e.message; }));
+    $("s-annuler").addEventListener("click", reset);
+    $("s-ok").addEventListener("click", async () => {
+      try {
+        const r = await apercu();
+        if (r.chevauche.length) return;
+        if (r.classees && $("s-debut").value <= today && !confirm(`${r.classees} parties classées déjà jouées vont changer de saison et le classement sera recalculé. Continuer ?`)) return;
+        await api(editId ? "saison_modifier" : "saison_creer", champs());
+        render();
+      } catch (e) { $("s-form-err").textContent = e.message; }
+    });
+    main.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => {
+      const s = list.find(x => x.id === b.closest("tr").dataset.id);
+      editId = s.id; $("s-titre").textContent = "Modifier « " + s.nom + " »"; $("s-ok").textContent = "Enregistrer"; $("s-annuler").hidden = false;
+      $("s-nom").value = s.nom; $("s-debut").value = s.debut; $("s-fin").value = s.fin; $("s-apercu").innerHTML = ""; $("s-form-err").textContent = "";
+      $("s-form").scrollIntoView({ behavior: "smooth", block: "center" });
+    }));
+    main.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
+      const s = list.find(x => x.id === b.closest("tr").dataset.id);
+      if (!confirm(`Supprimer la saison « ${s.nom} » ? Ses ${s.classees} parties classées retourneront dans le classement par mois ou d'intersaison.`)) return;
+      try { await api("saison_supprimer", { id: s.id }); render(); } catch (e) { $("s-err").textContent = e.message; }
+    }));
+  }
+
+  // ------------------------------------------------------------ patch notes
+  // Texte de l'editeur : "## Titre de section" puis une ligne "- ..." par point. Le style de la section vient de son titre.
+  const styleDe = h => { const t = h.toLowerCase(); return /buff|renfor/.test(t) ? "buff" : /nerf|affaibl/.test(t) ? "nerf" : /refonte|rework/.test(t) ? "rework"
+    : /nouve|ajout/.test(t) ? "new" : /correct|bug|fix/.test(t) ? "fix" : ""; };
+  function texteVersSections(txt) {
+    const sections = [];
+    let cur = null;
+    for (const brut of String(txt || "").split("\n")) {
+      const l = brut.trim();
+      if (!l) continue;
+      if (l.startsWith("#")) { const h = l.replace(/^#+\s*/, ""); cur = { h, c: styleDe(h), items: [] }; sections.push(cur); continue; }
+      if (!cur) { cur = { h: "", c: "", items: [] }; sections.push(cur); }
+      if (/^[-•*]\s+/.test(l) || !cur.items.length) cur.items.push(l.replace(/^[-•*]\s+/, ""));
+      else cur.items[cur.items.length - 1] += " " + l; // ligne suivante du meme point
+    }
+    return sections.filter(s => s.items.length);
+  }
+  const sectionsVersTexte = secs => (secs || []).map(s => (s.h ? "## " + s.h + "\n" : "") + s.items.map(i => "- " + i).join("\n")).join("\n\n");
+  const TYPES = { mod: "Mod", site: "Site", launcher: "Launcher" };
+  const patchHtml = p => `<div class="patch ${esc(p.type)}">
+    <div class="patch-head"><span class="tag" style="color:${p.type === "site" ? "var(--gold)" : p.type === "launcher" ? "var(--modcrew)" : "var(--crew)"}">${esc(TYPES[p.type] || p.type)}${p.version ? " " + esc(p.version) : ""}</span>
+      <b>${esc(p.titre || "(sans titre)")}</b><span class="muted small when">${fmtJour(p.jour)}</span></div>
+    ${(p.sections || []).map(s => `${s.h ? `<h4 class="patch-sec ${esc(s.c || "")}">${esc(s.h)}</h4>` : ""}<ul>${s.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`).join("")}</div>`;
+
+  async function renderPatchNotes() {
+    const list = await api("patch_notes");
+    const today = window.SusRanked.parisDay(new Date());
+    main.innerHTML = `
+      <div class="adm-card" id="p-form"><h3 id="p-titre-form">Nouveau patch note</h3>
+        <div class="adm-meta">Une ligne « ## Titre » commence une section (Buffs, Nerfs, Refontes, Nouveau rôle, Corrections… : la couleur vient du titre), puis une ligne « - … » par point. Rien n'est visible sur le site tant que la case « Publier » n'est pas cochée.</div>
+        <div class="form-grid">
+          <label>Date<input id="p-jour" type="date" value="${today}"></label>
+          <label>Type<select id="p-type"><option value="mod">Mod</option><option value="site">Site</option><option value="launcher">Launcher</option></select></label>
+          <label>Version (facultatif)<input id="p-version" maxlength="20" placeholder="0.6"></label>
+          <label>Titre<input id="p-titre" maxlength="120" placeholder="Rôles"></label>
+        </div>
+        <div class="editor"><textarea id="p-texte" placeholder="## Buffs&#10;- Shérif : son cooldown passe de 30 à 25 secondes.&#10;&#10;## Nerfs&#10;- Maire : ..."></textarea><div class="patches" id="p-apercu"></div></div>
+        <div class="adm-actions"><label class="switch"><input type="checkbox" id="p-publie">Publier</label>
+          <button class="btn btn-gold" id="p-ok">Enregistrer</button><button class="btn btn-ghost" id="p-annuler" hidden>Annuler</button></div>
+        <div class="err" id="p-err"></div></div>
+      ${list.length ? list.map(p => `<article class="adm-card" data-id="${esc(p.id)}">
+        <h3>${esc(p.titre)} <span class="state ${p.publie ? "now" : "draft"}">${p.publie ? "publié" : "brouillon"}</span></h3>
+        <div class="adm-meta">${esc(TYPES[p.type] || p.type)}${p.version ? " " + esc(p.version) : ""} · ${fmtJour(p.jour)} · ${pl(p.sections.reduce((n, s) => n + s.items.length, 0), "point", "points")}${p.maj_le && p.maj_le !== p.cree_le ? " · modifié le " + fmtDate(p.maj_le) : ""}</div>
+        <details style="margin-top:8px"><summary class="adm-meta" style="cursor:pointer">Aperçu</summary><div class="patches">${patchHtml(p)}</div></details>
+        <div class="adm-actions"><button class="btn btn-ghost" data-edit>Modifier</button>
+          <button class="btn ${p.publie ? "btn-ghost" : "btn-good"}" data-pub="${p.publie ? "0" : "1"}">${p.publie ? "Dépublier" : "Publier"}</button>
+          <button class="btn btn-bad" data-del>Supprimer</button></div><div class="err"></div></article>`).join("")
+        : `<div class="empty">Aucun patch note pour l'instant.</div>`}`;
+
+    let editId = null;
+    const lire = () => ({ jour: $("p-jour").value, type: $("p-type").value, version: $("p-version").value, titre: $("p-titre").value, sections: texteVersSections($("p-texte").value) });
+    const majApercu = () => { const p = lire(); $("p-apercu").innerHTML = p.sections.length || p.titre ? patchHtml(p) : `<div class="muted small">L'aperçu s'affiche ici, comme sur le site.</div>`; };
+    ["p-jour", "p-type", "p-version", "p-titre", "p-texte"].forEach(id => $(id).addEventListener("input", majApercu));
+    majApercu();
+    $("p-annuler").addEventListener("click", () => render());
+    $("p-ok").addEventListener("click", async () => {
+      const p = Object.assign(lire(), { id: editId || undefined, publie: $("p-publie").checked });
+      if (!p.sections.length) { $("p-err").textContent = "Le patch note est vide : ajoute au moins une ligne « - … »."; return; }
+      try { await api("patch_note_enregistrer", p); render(); } catch (e) { $("p-err").textContent = e.message; }
+    });
+    main.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => {
+      const p = list.find(x => x.id === b.closest("[data-id]").dataset.id);
+      editId = p.id;
+      $("p-titre-form").textContent = "Modifier « " + p.titre + " »"; $("p-annuler").hidden = false;
+      $("p-jour").value = p.jour; $("p-type").value = p.type; $("p-version").value = p.version || ""; $("p-titre").value = p.titre;
+      $("p-texte").value = sectionsVersTexte(p.sections); $("p-publie").checked = p.publie; $("p-err").textContent = "";
+      majApercu();
+      $("p-form").scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+    main.querySelectorAll("[data-pub]").forEach(b => b.addEventListener("click", async () => {
+      const card = b.closest("[data-id]");
+      try { await api("patch_note_publier", { id: card.dataset.id, publie: b.dataset.pub === "1" }); render(); } catch (e) { card.querySelector(".err").textContent = e.message; }
+    }));
+    main.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", async () => {
+      const card = b.closest("[data-id]"), p = list.find(x => x.id === card.dataset.id);
+      if (!confirm(`Supprimer le patch note « ${p.titre} » ? Il disparaît du site et ne peut pas être récupéré.`)) return;
+      try { await api("patch_note_supprimer", { id: p.id }); render(); } catch (e) { card.querySelector(".err").textContent = e.message; }
+    }));
   }
 
   // ------------------------------------------------------------ journal
