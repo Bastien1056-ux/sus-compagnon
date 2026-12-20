@@ -1368,7 +1368,7 @@
             <div class="acc-code-val">${esc(c.code)}</div></div>
           <ol class="acc-steps">
             <li>Rejoins un lobby hébergé avec <b>SusMod</b> (un lobby Ranked, par exemple).</li>
-            <li>Tape dans le chat : <code>/lier ${esc(c.code)}</code> (seul le host le voit).</li>
+            <li>Tape dans le chat : <code>/cmd lier ${esc(c.code)}</code> (avec « /cmd », seul le host voit ton code).</li>
             <li>SusMod te répond en privé. Reviens ici et clique sur « C'est fait ».</li>
           </ol>
           <button class="btn btn-gold" id="acc-verif">C'est fait</button>`;

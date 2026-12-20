@@ -368,3 +368,28 @@
     .sheet { padding: 16px; }
     .game .when { min-width: 0; }
   }
+
+  /* ---------------------------------------------------------------- comptes joueurs (phase 3, 20/12/2026) */
+  .auth-discord { width: 100%; height: 44px; color: #fff; background: #5865F2; border-color: #6D79F5; font-size: 14px; }
+  .auth-discord:hover { filter: brightness(1.08); }
+  .auth-sep { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--faint); font-size: 12px; }
+  .auth-sep::before, .auth-sep::after { content: ""; flex: 1; height: 1px; background: var(--line2); }
+  .auth-form { display: flex; flex-wrap: wrap; gap: 10px; }
+  .auth-form input { flex: 1 1 220px; max-width: none; }
+  .auth-form[hidden] { display: none; }
+  .auth-msg { min-height: 20px; margin: 12px 0 0; font-size: 13px; color: var(--bad); }
+  .auth-msg.ok { color: var(--muted); }
+  .acc-sec { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .acc-sec h3 { margin: 0 0 12px; font: 700 15px Sora; }
+  .acc-player { display: flex; align-items: center; gap: 14px; }
+  .acc-player .av.big { width: 48px; height: 48px; font-size: 20px; }
+  .acc-name { font: 700 18px Sora; }
+  .acc-rank { margin-top: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .acc-actions, .acc-bas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .acc-code-box { background: var(--panel); border: 1px solid rgba(214, 180, 110, .35); border-radius: 12px; padding: 12px 16px; display: inline-block; }
+  .acc-code-val { font: 700 30px/1.2 Sora; letter-spacing: .18em; color: var(--gold2); user-select: all; }
+  .acc-steps { margin: 12px 0 14px; padding-left: 20px; color: var(--muted); line-height: 1.6; }
+  .acc-steps code { color: var(--text); background: var(--panel2); padding: 1px 6px; border-radius: 6px; }
+  .acc-danger { color: var(--bad); border-color: rgba(240, 82, 95, .35); }
+  .acc-danger:hover { color: #fff; border-color: var(--bad); }
+  .acc-danger-plein { color: #fff; background: #B8323D; border-color: var(--bad); }
