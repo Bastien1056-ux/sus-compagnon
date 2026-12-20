@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A0B0F">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://xwmxlxntelkjiwmcwlid.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Espace admin · Sus Compagnon</title>
+<link rel="preload" href="polices/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="polices/polices.css">
+<link rel="stylesheet" href="style.css">
+<style>
+  [hidden] { display: none !important; }
+  .login { max-width: 440px; margin: 60px auto; }
+  .login input { max-width: none; width: 100%; margin: 12px 0; }
+  .err { color: var(--bad); font-weight: 700; font-size: 13px; min-height: 18px; }
+  .ok-msg { color: var(--good); font-weight: 700; font-size: 13px; }
+  .adm-card { background: rgba(18, 20, 28, .88); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px; }
+  .adm-card h3 { margin: 0 0 6px; text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); font-family: Sora; font-weight: 600; }
+  .adm-meta { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+  .adm-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .btn-bad { color: #fff; background: rgba(240, 82, 95, .18); border-color: rgba(240, 82, 95, .5); }
+  .btn-good { color: #fff; background: rgba(61, 190, 139, .18); border-color: rgba(61, 190, 139, .5); }
+  .joueurs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .reason { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(214, 180, 110, .08); border: 1px solid rgba(214, 180, 110, .25); color: var(--gold2); font-size: 13px; }
+  .switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; font-size: 12.5px; }
+  .switch input { width: 16px; height: 16px; max-width: none; flex: none; accent-color: var(--gold); }
+  textarea { width: 100%; min-height: 220px; background: var(--panel); border: 1px solid var(--line2); color: var(--text); border-radius: 9px; padding: 10px 12px; font: 12.5px/1.5 ui-monospace, Consolas, monospace; }
+  .keybox { font: 600 14px ui-monospace, Consolas, monospace; word-break: break-all; background: var(--bg); border: 1px dashed var(--gold); border-radius: 8px; padding: 12px; margin: 10px 0; color: var(--gold2); }
+  .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  pre.preset { max-height: 260px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header class="topbar"><div class="wrap topbar-in">
+  <a class="logo" href="./" aria-label="Retour à Sus Compagnon">
+    <svg width="26" height="28" viewBox="0 0 26 28" aria-hidden="true"><path d="M13 1.5 24 7.75v12.5L13 26.5 2 20.25V7.75z" fill="none" stroke="#D6B46E" stroke-width="1.6"/><rect x="8" y="9.5" width="11" height="6.5" rx="3.25" fill="#D6B46E"/><rect x="9.6" y="10.7" width="4" height="1.7" rx=".85" fill="#0A0B0F" opacity=".55"/></svg>
+    <span>SUS<b>COMPAGNON</b></span>
+  </a>
+  <div></div>
+  <div class="top-r"><span class="pill"><i></i>Espace admin</span><button class="btn btn-ghost" id="logout" hidden>Se déconnecter</button></div>
+</div></header>
+<nav class="subnav" id="adm-nav" hidden><div class="wrap subnav-in">
+  <div id="tabs">
+    <button data-tab="attente" class="on">Parties en attente</button>
+    <button data-tab="prereglage">Préréglage Ranked</button>
+    <button data-tab="hosts">Hosts</button>
+    <button data-tab="journal">Journal</button>
+  </div>
+  <span id="info"></span>
+</div></nav>
+<main class="wrap page">
+  <section class="card login" id="login">
+    <h2 style="margin-top:0">Connexion admin</h2>
+    <p class="muted" style="margin:0">Colle ta clé admin. Elle reste dans cet onglet seulement et disparaît quand tu le fermes.</p>
+    <input id="cle" type="password" autocomplete="current-password" placeholder="Clé admin" aria-label="Clé admin">
+    <button class="btn btn-gold" id="go">Se connecter</button>
+    <div class="err" id="login-err"></div>
+  </section>
+  <div id="pagehead"></div>
+  <div id="main"></div>
+</main>
+<footer><div class="wrap">Espace réservé à l'admin de Sus Compagnon.</div></footer>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
