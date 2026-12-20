@@ -1155,12 +1155,30 @@
     window.scrollTo({ top: 0 });
   }
   const bindGo = root => root.querySelectorAll("[data-go]").forEach(el => el.addEventListener("click", e => { e.preventDefault(); go(el.dataset.go); }));
-  const promoCard = (title, text) => `<div class="card promo"><div class="kicker">Bientôt</div><h4>${esc(title)}</h4><p>${esc(text)}</p><a class="btn btn-gold" href="#" data-launcher>Découvrir le launcher</a></div>`;
+  const promoCard = (title, text) => `<div class="card promo"><div class="kicker">Nouveau</div><h4>${esc(title)}</h4><p>${esc(text)}</p><a class="btn btn-gold" href="#" data-launcher>Télécharger le launcher</a></div>`;
+  // Sus Launcher (20/12/2026) : fichier publie avec le site (telechargement/SusLauncher.exe), version lue dans config.json.
+  const LAUNCHER_FICHIER = "telechargement/SusLauncher.exe";
   function launcherInfo() {
     showSheet(`<header><h2 style="margin:0">Sus Launcher</h2><button class="close" id="close">Fermer</button></header>
-      <p class="muted" style="margin:14px 0 8px">Le launcher arrive bientôt. Il permettra à un host sur PC d'installer le mod SusMod et le préréglage Ranked de la saison en un clic, puis d'héberger des parties classées.</p>
-      <p class="muted" style="margin:0">Les autres joueurs (téléphone, console, PC) n'ont besoin de rien : le jeu normal suffit, et Sus Compagnon pour suivre leur rang.</p>`);
+      <p class="muted" style="margin:14px 0 16px">Pour héberger des parties Ranked depuis ton PC. Le launcher installe BepInEx et le mod SusMod en un clic, garde SusMod à jour tout seul et lance le jeu.</p>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+        <a class="btn btn-gold" href="${LAUNCHER_FICHIER}" download>Télécharger pour Windows</a>
+        <span class="muted" id="launcher-version" style="font-size:12.5px">Windows 10 et 11 · gratuit</span>
+      </div>
+      <ol style="margin:18px 0 12px;padding-left:20px;line-height:1.6;color:var(--muted)">
+        <li>Il faut Among Us sur PC, version <b style="color:var(--text)">Steam</b> ou <b style="color:var(--text)">Epic Games</b> (pas la version Microsoft Store / Xbox).</li>
+        <li>Ouvre <b style="color:var(--text)">SusLauncher.exe</b>. Si Windows affiche « Windows a protégé votre ordinateur », clique sur <b style="color:var(--text)">Informations complémentaires</b> puis <b style="color:var(--text)">Exécuter quand même</b> : le launcher n'a pas de certificat payant.</li>
+        <li>Clique sur <b style="color:var(--text)">Installer</b> (BepInEx puis SusMod), puis sur <b style="color:var(--text)">Jouer</b>.</li>
+        <li>Pour que tes parties comptent au Ranked, demande ta <b style="color:var(--text)">clé de host</b> à l'admin et ajoute-la dans le launcher.</li>
+      </ol>
+      <p class="muted" style="margin:0 0 10px">Les autres joueurs (téléphone, console, PC) n'ont besoin de rien : le jeu normal suffit, et Sus Compagnon pour suivre leur rang.</p>
+      <p class="muted" style="margin:0;font-size:11px;opacity:.7">This mod is not affiliated with Among Us or Innersloth LLC, and the content contained therein is not endorsed or otherwise sponsored by Innersloth LLC. Portions of the materials contained herein are property of Innersloth LLC. © Innersloth LLC.</p>`);
     document.getElementById("sheet").classList.add("small");
+    fetch("config.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(c => {
+      const v = c && c.launcher && typeof c.launcher.version === "string" ? c.launcher.version : null;
+      const el = document.getElementById("launcher-version");
+      if (v && el && /^[0-9.]+$/.test(v)) el.textContent = `Version ${v} · Windows 10 et 11 · gratuit`;
+    }).catch(() => {});
   }
   const bindLauncher = root => root.querySelectorAll("[data-launcher]").forEach(el => el.addEventListener("click", e => { e.preventDefault(); launcherInfo(); }));
 
@@ -1209,7 +1227,7 @@
         ${patch ? `<section class="card"><div class="card-head"><h2>Dernier patch</h2><button data-go="patch">Patch notes ›</button></div>
           <div class="muted small">${esc(patch.d)} · ${patch.k === "site" ? "Site" : "Mod " + esc(patch.v)}</div>
           <div style="font-family:Sora;font-weight:600;margin-top:4px">${esc(patch.t)}</div></section>` : ""}
-        ${promoCard("Sus Launcher", "Héberge tes propres parties classées : le launcher installera le mod et le préréglage Ranked de la saison.")}
+        ${promoCard("Sus Launcher", "Héberge tes propres parties classées : le launcher installe SusMod en un clic et le garde à jour.")}
       </div>
     </div>`;
     bindGo(main);
