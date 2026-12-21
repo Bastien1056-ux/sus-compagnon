@@ -59,6 +59,7 @@
 
   const PAGES = {
     attente: ["Modération", "Parties en attente", "Parties à vérifier : host pas encore de confiance, contrôles automatiques, ou demande de classement du host."],
+    stats: ["Équilibrage", "Stats des rôles", "Victoires, kills, morts, votes et objectifs de chaque rôle, pour équilibrer pendant la saison. Mêmes parties que le site (parties validées)."],
     prereglage: ["Ranked", "Préréglage Ranked", "Le préréglage actif est vérifié par le mod de chaque host au lancement d'une partie classée."],
     hosts: ["Hosts", "Hosts", "Certifié = peut héberger du Ranked. Vérifier ses parties = elles passent en attente. Actif = sa clé fonctionne."],
     saisons: ["Ranked", "Saisons", "Chaque saison a ses dates. Le classement repart de zéro au début de chaque saison."],
@@ -70,7 +71,7 @@
     const [crumb, title, sub] = PAGES[tab];
     head.innerHTML = `<div class="crumbs">${esc(crumb)}</div><div class="pagehead-row"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div></div>`;
     main.innerHTML = `<div class="empty">Chargement…</div>`;
-    ({ attente: renderAttente, prereglage: renderPrereglage, hosts: renderHosts, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
+    ({ attente: renderAttente, stats: () => window.SusAdminStats.render(main), prereglage: renderPrereglage, hosts: renderHosts, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
       .catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
   }
 

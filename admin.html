@@ -40,6 +40,17 @@
   @media (max-width: 820px) { .editor { grid-template-columns: 1fr; } }
   .warn { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(240, 82, 95, .08); border: 1px solid rgba(240, 82, 95, .3); color: #ffb3b9; font-size: 13px; }
   .state { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+  /* onglet Stats des rôles (admin-stats.js) */
+  .st-tools select { flex: 0 1 auto; }
+  .st-vue { margin-top: 22px; }
+  .st-table td, .st-table th { padding: 10px 12px; }
+  tr.st-peu td { opacity: .5; }
+  tr.st-sel td { background: rgba(214, 180, 110, .1); }
+  td.st-haut { color: var(--good); font-weight: 700; } td.st-bas { color: var(--bad); font-weight: 700; }
+  .st-detail { margin-top: 16px; }
+  .st-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .st-detail-head h3 { margin: 0; font-size: 17px; }
+  .st-detail .card h2 { font-size: 14px; }
   .state.now { color: var(--good); } .state.next { color: var(--gold2); } .state.past { color: var(--faint); } .state.draft { color: var(--gold2); }
 </style>
 </head>
@@ -55,6 +66,7 @@
 <nav class="subnav" id="adm-nav" hidden><div class="wrap subnav-in">
   <div id="tabs">
     <button data-tab="attente" class="on">Parties en attente</button>
+    <button data-tab="stats">Stats des rôles</button>
     <button data-tab="prereglage">Préréglage Ranked</button>
     <button data-tab="hosts">Hosts</button>
     <button data-tab="saisons">Saisons</button>
@@ -77,6 +89,7 @@
 <footer><div class="wrap">Espace réservé à l'admin de Sus Compagnon.</div></footer>
 <script src="config.js?v=531a3611cf"></script>
 <script src="ranked.js?v=bb356add28"></script>
-<script src="admin.js?v=6547530e84"></script>
+<script src="admin-stats.js?v=2c9811a381"></script>
+<script src="admin.js?v=4035b4f3db"></script>
 </body>
 </html>
