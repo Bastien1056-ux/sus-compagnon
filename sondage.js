@@ -1,0 +1,209 @@
+/*
+ * Sus Compagnon - sondage des roles du Ranked (21/12/2026, demande du host). Charge apres config.js, avant app.js.
+ * Pose window.SusSondage :
+ *   render(main, opts)    page "Sondage" ; opts.aide(nom) = description du role dans le guide du site (ou ""),
+ *                         opts.go(page) = ouvrir une autre page du site (lien vers le guide des roles)
+ *   homeCard(el, ouvrir)  encart de l'accueil (vote en cours, ou resultats une fois fini)
+ * Ouvert a tout le monde (decision du host) : ce navigateur garde un identifiant aleatoire (localStorage "sus-sondage"),
+ * envoye dans le corps des requetes a la fonction "sondage" de l'API ; le serveur ne garde que son empreinte.
+ * Resultats caches jusqu'a la fin du sondage (decision du host). Roles et date de fin : donnes par l'API.
+ */
+(function () {
+  "use strict";
+  const API = ((window.SUS_CONFIG || {}).api || "").replace(/\/+$/, "");
+  const CLE = "sus-sondage";
+  const COULEURS = { crew: "#3dbe8b", neutral: "#b8bed0", solo: "#ffa31a", imp: "#c42a4e" }; // = couleurs des roles du site
+  const CAMPS = [["crew", "Coéquipiers"], ["neutral", "Neutre"], ["solo", "Solos"], ["imp", "Imposteurs"]];
+  const Q = {
+    prefere: { court: "Préféré", couleur: "#D6B46E", icone: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>` },
+    deteste: { court: "Moins aimé", couleur: "#ff4d5e", icone: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>` },
+  };
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const pct = (n, t) => t ? Math.round(100 * n / t) : 0;
+
+  // ------------------------------------------------------------ identifiant de ce navigateur
+  let memo = "";
+  function votant() {
+    const nouveau = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    try {
+      let v = localStorage.getItem(CLE);
+      if (!/^[0-9a-f]{32}$/.test(v || "")) { v = nouveau(); localStorage.setItem(CLE, v); }
+      return v;
+    } catch (e) { return memo || (memo = nouveau()); } // stockage bloque : vote valable tant que la page reste ouverte
+  }
+
+  // ------------------------------------------------------------ API
+  async function appel(action, data) {
+    const r = await fetch(API + "/sondage", {
+      method: "POST", cache: "no-store",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(Object.assign({ action, votant: votant() }, data || {})),
+    });
+    let d = null;
+    try { d = await r.json(); } catch (e) { /* reponse vide */ }
+    if (!r.ok) throw new Error(d && d.erreur ? d.erreur : "le serveur a répondu " + r.status);
+    return d;
+  }
+  let etat = null, etatT = 0, enCours = null;
+  function charger(force) {
+    const perime = etat && etat.ouvert && Date.now() >= Date.parse(etat.sondage.fin); // la fin vient de passer : resultats
+    if (!force && !perime && etat && Date.now() - etatT < 60000) return Promise.resolve(etat);
+    if (!enCours) enCours = appel("etat").then(d => { etat = d; etatT = Date.now(); return d; }).finally(() => { enCours = null; });
+    return enCours;
+  }
+
+  // ------------------------------------------------------------ textes
+  const roleDe = (d, id) => d.sondage.roles.find(r => r.id === id) || null;
+  const nomDe = (d, id) => { const r = roleDe(d, id); return r ? r.nom : "–"; };
+  function resteTexte(fin) {
+    const ms = Date.parse(fin) - Date.now();
+    if (ms <= 0) return "Sondage terminé";
+    if (ms <= 86400000) return "Dernier jour pour voter";
+    const j = Math.ceil(ms / 86400000);
+    return `Encore ${j} jours pour voter`;
+  }
+  const quand = iso => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + " à " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+  function monVoteTexte(d, v) {
+    const bout = q => v[q] ? `<span class="sdg-mine" style="--qc:${Q[q].couleur}">${Q[q].icone}${esc(nomDe(d, v[q]))}</span>` : "";
+    return [bout("prefere"), bout("deteste")].filter(Boolean).join("");
+  }
+
+  // ------------------------------------------------------------ page : vote en cours
+  function grille(d, q, choix, aide) {
+    const autre = q === "prefere" ? "deteste" : "prefere";
+    return CAMPS.map(([camp, titre]) => {
+      const roles = d.sondage.roles.filter(r => r.camp === camp);
+      if (!roles.length) return "";
+      return `<div class="sdg-camp"><div class="sdg-camp-t" style="color:${COULEURS[camp]}">${esc(titre)}</div><div class="sdg-roles">
+        ${roles.map(r => {
+          const on = choix[q] === r.id, ailleurs = choix[autre] === r.id;
+          const desc = aide ? aide(r.nom) : "";
+          const tip = (ailleurs ? (autre === "prefere" ? "Déjà choisi comme ton rôle préféré. " : "Déjà choisi comme le rôle que tu aimes le moins. ") : "") + desc;
+          return `<button type="button" class="sdg-role${on ? " on" : ""}${ailleurs ? " ailleurs" : ""}" data-q="${q}" data-role="${esc(r.id)}" aria-pressed="${on}" style="--rc:${COULEURS[r.camp]}"${tip ? ` title="${esc(tip)}"` : ""}>
+            <i></i><b>${esc(r.nom)}</b><small>${esc(r.prereglages.split("").join(" · "))}</small></button>`;
+        }).join("")}</div></div>`;
+    }).join("");
+  }
+
+  function renderVote(main, d, opts) {
+    const aide = opts.aide;
+    const choix = { prefere: d.monVote ? d.monVote.prefere : null, deteste: d.monVote ? d.monVote.deteste : null };
+    const nb = d.sondage.roles.length;
+    main.innerHTML = `<div class="sdg">
+      <section class="card sdg-intro">
+        <div class="kicker">${esc(resteTexte(d.sondage.fin))} · jusqu'au ${esc(d.sondage.finTexte)}</div>
+        <p>Quel rôle du Ranked adores-tu, et lequel ne supportes-tu plus ? Les ${nb} rôles des préréglages A, B et C sont là (les lettres sous chaque rôle). Un vote par appareil, que tu peux changer jusqu'à la fin. Les résultats seront dévoilés à la fin du sondage.</p>
+        <div class="sdg-status" id="sdg-status"></div>
+      </section>
+      ${["prefere", "deteste"].map(q => {
+        const t = d.sondage.questions.find(x => x.id === q);
+        return `<section class="card sdg-q" style="--qc:${Q[q].couleur}"><h2>${Q[q].icone}<span>${esc(t ? t.titre : q)}</span><em id="sdg-pick-${q}"></em></h2>
+          <div id="sdg-grid-${q}"></div></section>`;
+      }).join("")}
+      <div class="sdg-send"><span id="sdg-msg" class="muted"></span><button class="btn btn-gold" id="sdg-go">Envoyer mon vote</button></div>
+      <p class="note-line">Tu ne connais pas un rôle ? Survole-le pour sa description, ou ouvre le <a href="#" data-go="guide">guide des rôles</a>.</p>
+    </div>`;
+
+    const root = main.querySelector(".sdg"), go = main.querySelector("#sdg-go"), msg = main.querySelector("#sdg-msg");
+    const pareil = () => d.monVote && d.monVote.prefere === choix.prefere && d.monVote.deteste === choix.deteste;
+    function maj() {
+      for (const q of ["prefere", "deteste"]) {
+        main.querySelector("#sdg-grid-" + q).innerHTML = grille(d, q, choix, aide);
+        main.querySelector("#sdg-pick-" + q).textContent = choix[q] ? nomDe(d, choix[q]) : "";
+      }
+      main.querySelector("#sdg-status").innerHTML = d.monVote
+        ? `<span class="sdg-ok">Vote enregistré</span>${monVoteTexte(d, d.monVote)}<span class="muted small">${d.monVote.maj_le ? "le " + esc(quand(d.monVote.maj_le)) : ""}</span>`
+        : `<span class="muted">Tu n'as pas encore voté depuis cet appareil.</span>`;
+      go.disabled = (!choix.prefere && !choix.deteste) || pareil();
+      go.textContent = d.monVote ? "Changer mon vote" : "Envoyer mon vote";
+      if (!msg.dataset.garder) msg.textContent = !choix.prefere && !choix.deteste ? "Choisis un rôle dans chaque liste." : pareil() ? "" : !choix.prefere || !choix.deteste ? "Tu peux aussi répondre à une seule question." : "";
+    }
+    root.addEventListener("click", e => { // sur .sdg (recree a chaque affichage), pas sur main : pas d'ecouteurs en double
+      const b = e.target.closest(".sdg-role");
+      if (!b) return;
+      const q = b.dataset.q, autre = q === "prefere" ? "deteste" : "prefere", id = b.dataset.role;
+      choix[q] = choix[q] === id ? null : id;         // re-cliquer enleve le choix
+      if (choix[q] && choix[autre] === id) choix[autre] = null; // un role ne peut pas etre les deux
+      delete msg.dataset.garder;
+      maj();
+    });
+    go.addEventListener("click", async () => {
+      go.disabled = true; msg.dataset.garder = "1"; msg.className = "muted"; msg.textContent = "Envoi…";
+      try {
+        const r = await appel("voter", { prefere: choix.prefere, deteste: choix.deteste });
+        d.monVote = r.monVote; etat = d; etatT = Date.now();
+        msg.className = "sdg-ok"; msg.textContent = "Merci, ton vote est enregistré !";
+      } catch (err) {
+        msg.className = "sdg-err"; msg.textContent = err.message;
+      }
+      maj();
+    });
+    main.querySelectorAll("[data-go]").forEach(a => a.addEventListener("click", ev => { ev.preventDefault(); if (opts.go) opts.go(a.dataset.go); }));
+    maj();
+  }
+
+  // ------------------------------------------------------------ page : resultats (sondage fini)
+  function classement(d, q) {
+    const res = d.resultats, total = res.reponses[q];
+    const lignes = d.sondage.roles.map(r => ({ r, n: res[q][r.id] || 0 })).sort((a, b) => b.n - a.n || a.r.nom.localeCompare(b.r.nom, "fr"));
+    let rang = 0, prec = null;
+    return lignes.map((l, i) => {
+      if (l.n !== prec) { rang = i + 1; prec = l.n; }
+      const p = pct(l.n, total);
+      return `<div class="sdg-line${rang <= 3 && l.n ? " top" : ""}">
+        <span class="sdg-rk">${rang}</span>
+        <div class="sdg-line-main"><div><span style="color:${COULEURS[l.r.camp]}">${esc(l.r.nom)}</span><span class="muted">${l.n} voix · ${p} %</span></div>
+        <div class="bar"><i style="width:${p}%;background:${Q[q].couleur}"></i></div></div></div>`;
+    }).join("");
+  }
+  function renderResultats(main, d) {
+    const res = d.resultats;
+    main.innerHTML = `<div class="sdg">
+      <section class="card sdg-intro">
+        <div class="kicker">Sondage terminé le ${esc(d.sondage.finTexte.replace(" inclus", ""))}</div>
+        <p>Merci aux <b>${res.votants}</b> votant${res.votants > 1 ? "s" : ""} ! Voici les rôles du Ranked que vous aimez le plus… et le moins.</p>
+        ${d.monVote ? `<div class="sdg-status"><span class="muted">Ton vote :</span>${monVoteTexte(d, d.monVote)}</div>` : ""}
+      </section>
+      <div class="sdg-res">
+        ${["prefere", "deteste"].map(q => {
+          const t = d.sondage.questions.find(x => x.id === q);
+          return `<section class="card sdg-q" style="--qc:${Q[q].couleur}"><h2>${Q[q].icone}<span>${esc(t ? t.titre : q)}</span></h2>
+            <div class="muted small" style="margin:-4px 0 12px">${res.reponses[q]} réponse${res.reponses[q] > 1 ? "s" : ""}</div>${classement(d, q)}</section>`;
+        }).join("")}
+      </div>
+    </div>`;
+  }
+
+  // ------------------------------------------------------------ points d'entree
+  function render(main, opts) {
+    opts = opts || {};
+    main.innerHTML = `<div class="empty">Chargement du sondage…</div>`;
+    charger(true).then(d => {
+      if (d.ouvert) renderVote(main, d, opts);
+      else renderResultats(main, d);
+    }).catch(err => { main.innerHTML = `<div class="empty">Sondage indisponible : ${esc(err.message)}</div>`; });
+  }
+
+  function homeCard(el, ouvrir) {
+    if (!el || !API) return;
+    charger(false).then(d => {
+      if (!document.body.contains(el)) return;
+      if (d.ouvert) {
+        el.innerHTML = `<section class="card sdg-home"><div class="kicker">Sondage · jusqu'au ${esc(d.sondage.finTexte)}</div>
+          <h2>Ton rôle préféré du Ranked ?</h2>
+          <p class="muted">Et celui que tu aimes le moins. ${d.sondage.roles.length} rôles, un vote par appareil.</p>
+          ${d.monVote ? `<div class="sdg-status">${monVoteTexte(d, d.monVote)}</div>` : ""}
+          <button class="btn btn-gold" id="sdg-home-go">${d.monVote ? "Changer mon vote" : "Voter"}</button></section>`;
+      } else {
+        const top = q => { const ids = Object.keys(d.resultats[q]).sort((a, b) => d.resultats[q][b] - d.resultats[q][a]); return ids.length && d.resultats[q][ids[0]] ? nomDe(d, ids[0]) : "–"; };
+        el.innerHTML = `<section class="card sdg-home"><div class="kicker">Résultats du sondage</div>
+          <h2>Les rôles du Ranked</h2>
+          <div class="sdg-status"><span class="sdg-mine" style="--qc:${Q.prefere.couleur}">${Q.prefere.icone}${esc(top("prefere"))}</span><span class="sdg-mine" style="--qc:${Q.deteste.couleur}">${Q.deteste.icone}${esc(top("deteste"))}</span></div>
+          <button class="btn btn-ghost" id="sdg-home-go">Voir les résultats</button></section>`;
+      }
+      el.querySelector("#sdg-home-go").addEventListener("click", () => ouvrir());
+    }).catch(() => { el.innerHTML = ""; });
+  }
+
+  window.SusSondage = { render, homeCard };
+})();

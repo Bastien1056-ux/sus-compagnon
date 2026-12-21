@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>Vie privée · Sus Compagnon</title>
 <link rel="stylesheet" href="polices/polices.css?v=82771903cb">
-<link rel="stylesheet" href="style.css?v=e727684b0e">
+<link rel="stylesheet" href="style.css?v=ceb9786b9f">
 <style>
   .vp { max-width: 820px; margin: 0 auto; padding: 28px 0 40px; line-height: 1.65; }
   .vp h1 { font: 700 30px/1.2 Sora; margin: 0 0 6px; }
@@ -62,7 +62,15 @@
     <li>Raison : t'envoyer les notifications que tu as demandées. Durée : jusqu'à ce que tu cliques sur « Désactiver », ou jusqu'à ce que ton navigateur annule l'adresse. Elle est alors effacée.</li>
   </ul>
 
-  <h2>4. Les hosts</h2>
+  <h2>4. Le sondage des rôles (si tu votes)</h2>
+  <ul>
+    <li>Ton vote (rôle préféré, rôle le moins aimé) est gardé avec un <b>identifiant aléatoire</b> créé par ton navigateur et gardé dans son stockage local. Notre base garde seulement l'empreinte de cet identifiant : elle sert à te laisser changer ton vote.</li>
+    <li>Pour limiter les votes en double, notre base garde aussi une <b>empreinte chiffrée de ton adresse IP</b> (calculée avec une clé secrète du serveur : on ne peut pas retrouver l'adresse à partir d'elle). Cette empreinte est <b>effacée à la fin du sondage</b>.</li>
+    <li>Le vote n'est <b>pas relié à ton joueur</b>, ni à ton appareil lié. Seuls les totaux sont publiés, à la fin du sondage.</li>
+    <li>Raison : organiser le sondage que tu choisis de remplir. Durée : les votes sont gardés pour l'historique des sondages, sans rien qui permette de te reconnaître.</li>
+  </ul>
+
+  <h2>5. Les hosts</h2>
   <ul>
     <li>Pour un host : son nom de host et l'empreinte de sa clé (jamais la clé elle-même), ses parties envoyées et leur statut.</li>
     <li>Quand un host s'inscrit depuis le launcher, seul le <b>nom de host</b> qu'il choisit est envoyé. Les admins peuvent désactiver un host et annuler ses parties.</li>
@@ -70,15 +78,16 @@
     <li>Le <b>Sus Launcher</b> garde ses réglages et la clé du host <b>sur le PC du host</b>, pas chez nous. Il contacte seulement ce site, notre serveur et le site officiel de BepInEx (pour les téléchargements).</li>
   </ul>
 
-  <h2>5. Ce qui n'est pas gardé</h2>
+  <h2>6. Ce qui n'est pas gardé</h2>
   <ul>
     <li><b>Pas de cookie de pistage, pas de publicité, pas de mesure d'audience.</b></li>
     <li>L'adresse IP sert seulement à limiter les abus (trop de requêtes). Elle reste en mémoire quelques minutes, sans être enregistrée dans notre base.</li>
-    <li>Seule exception : après des <b>essais ratés</b> de clé ou de code de liaison, l'adresse IP est gardée dans notre base pour bloquer les attaques. Elle est effacée automatiquement en moins de 2 heures.</li>
+    <li>Exceptions : après des <b>essais ratés</b> de clé ou de code de liaison, l'adresse IP est gardée dans notre base pour bloquer les attaques. Elle est effacée automatiquement en moins de 2 heures. Pendant un sondage, une <b>empreinte chiffrée</b> de l'adresse IP est gardée jusqu'à la fin du sondage (voir 4).</li>
     <li>Si tu lies ton joueur, ton navigateur garde son jeton (stockage local). Il disparaît quand tu délies l'appareil ou que tu effaces les données du site.</li>
+    <li>Si tu votes au sondage, ton navigateur garde son identifiant de vote (stockage local). Il disparaît quand tu effaces les données du site.</li>
   </ul>
 
-  <h2>6. Qui héberge quoi</h2>
+  <h2>7. Qui héberge quoi</h2>
   <ul>
     <li><b>Supabase</b> : base de données, serveurs en Europe (Zurich, Suisse, pays reconnu par l'Union européenne comme protégeant les données).</li>
     <li><b>GitHub Pages</b> : héberge ce site et le téléchargement du launcher (GitHub voit les adresses IP des visiteurs, comme tout hébergeur).</li>
@@ -86,7 +95,7 @@
     <li>GitHub et ces services de notification peuvent traiter des données hors de l'Union européenne, notamment aux États-Unis.</li>
   </ul>
 
-  <h2>7. Tes droits</h2>
+  <h2>8. Tes droits</h2>
   <ul>
     <li><b>Délier un appareil</b> : bouton « Délier cet appareil » dans Mon joueur. Sa liaison est effacée tout de suite et définitivement.</li>
     <li>Arrêter les notifications : bouton « Désactiver » dans l'onglet Lobbies, ou dans les réglages de ton navigateur.</li>

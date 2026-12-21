@@ -924,6 +924,8 @@
       ["Pingouin", "Son premier appui sur Tuer enlève sa cible : elle est collée à lui et le suit partout, à la vue de tous. Il réappuie sur Tuer pour la tuer où il veut. S'il attend trop, elle meurt d'elle-même ; si une réunion commence avant, elle est relâchée vivante."],
     ]},
   ];
+  /** Description d'un role du guide (sondage des roles, 21/12/2026). Le Juge est un role du jeu, pas du mod. */
+  const aideRole = nom => { if (nom === "Juge") return "Rôle d'Among Us (réglé dans les options du jeu, pas par le mod)."; for (const g of GUIDE) for (const [n, d] of g.roles) if (n === nom) return d; return ""; };
   const MODIFIERS = [
     ["Rapide / Lent", "Il court plus vite (125 %) ou moins vite (75 %)."],
     ["Torche / Myope", "Il voit plus loin (150 %) ou moins loin (60 %)."],
@@ -1134,6 +1136,7 @@
     parties: () => ({ crumb: "Historique", title: "Parties", sub: "De la plus récente à la plus ancienne. Clique sur une partie pour le détail." }),
     stats: () => ({ crumb: "Statistiques", title: esc(STATS_SUB[tab].t), sub: "Records, couleurs, camps et rôles sur toutes les parties.", seg: viewSeg("subnav", STATS_SUB, tab) }),
     guide: () => ({ crumb: "Guide du mod", title: esc(GUIDE_SUB[tab].t), sub: "Tout ce que le mod SusMod ajoute au jeu.", seg: viewSeg("subnav", GUIDE_SUB, tab) }),
+    sondage: () => ({ crumb: "Sondage", title: "Les rôles du <em>Ranked</em>", sub: "Ton rôle préféré et celui que tu aimes le moins, parmi les rôles des préréglages Ranked A, B et C." }),
     lobbies: () => ({ crumb: "Ranked", title: "Lobbies ouverts", sub: "Les lobbies Ranked hébergés en ce moment avec Sus Launcher. Le code est réservé aux joueurs connectés." }),
     patch: () => ({ crumb: "Nouveautés", title: "Patch notes", sub: `Mod SusMod, site et launcher, du plus récent au plus ancien · version du mod : ${esc(MOD_VERSION)}` }),
   };
@@ -1216,6 +1219,7 @@
         </section>
       </div>
       <div class="home-col">
+        <div id="home-sondage"></div>
         <div id="home-lobbies"></div>
         <section class="card"><h2 style="margin-top:0">Victoires par camp</h2>
           ${[["Coéquipiers", cw.crew, C.crew], ["Imposteurs", cw.imp, C.imp], ["Solos et couples", cw.solo, C.solo]].map(([t, n, c]) =>
@@ -1231,6 +1235,7 @@
     bindGo(main);
     bindOpen(main, openRanked);
     bindLauncher(main);
+    if (window.SusSondage) SusSondage.homeCard(document.getElementById("home-sondage"), () => go("sondage"));
     if (window.SusLobbies) SusLobbies.homeCard(document.getElementById("home-lobbies"), () => go("lobbies"));
   }
 
@@ -1241,6 +1246,7 @@
     if (tab === "params") { renderParams(); return; }
     if (tab === "patch") { renderPatch(); return; }
     if (tab === "lobbies") { if (window.SusLobbies) SusLobbies.render(main); else main.innerHTML = `<div class="empty">Lobbies indisponibles.</div>`; return; }
+    if (tab === "sondage") { if (window.SusSondage) SusSondage.render(main, { aide: aideRole, go }); else main.innerHTML = `<div class="empty">Sondage indisponible.</div>`; return; }
     if (!S.games.length) {
       main.innerHTML = `<div class="empty">Pas encore de partie enregistrée.<br>Joue une partie en tant que host avec le mod : elle apparaîtra ici.</div>`;
       return;
@@ -1380,7 +1386,7 @@
   document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); gs.focus(); gs.select(); } });
 
   // Liens directs vers une page (ex. une notification ouvre ".../#lobbies").
-  const LIENS = ["lobbies", "ranked", "patch", "parties", "joueurs"];
+  const LIENS = ["lobbies", "ranked", "patch", "parties", "joueurs", "sondage"];
   window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (LIENS.includes(h) && S) go(h); });
   function start(raw) {
     ALL = prepare(raw);

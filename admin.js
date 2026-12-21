@@ -61,6 +61,7 @@
     attente: ["Modération", "Parties en attente", "Parties à vérifier : host pas encore de confiance, contrôles automatiques, ou demande de classement du host."],
     stats: ["Équilibrage", "Stats des rôles", "Victoires, kills, morts, votes et objectifs de chaque rôle, pour équilibrer pendant la saison. Mêmes parties que le site (parties validées)."],
     prereglage: ["Ranked", "Rotation Ranked", "Jusqu'à 3 préréglages (A, B, C). Le serveur en tire un au sort pour chaque partie classée ; SusMod l'applique tout seul chez le host."],
+    sondage: ["Communauté", "Sondage des rôles", "Rôle préféré et rôle le moins aimé, parmi les rôles des préréglages A, B et C. Les joueurs ne voient les résultats qu'à la fin du sondage ; toi, tu les vois en direct ici."],
     hosts: ["Hosts", "Hosts", "Les hosts s'inscrivent seuls depuis le launcher (« auto ») et hébergent du Ranked librement. Actif = sa clé fonctionne : décoche pour couper un host. Vérifier ses parties = elles passent en attente."],
     admins: ["Accès", "Admins", "Les personnes qui ont accès à cet espace. La clé d'un nouvel admin ne s'affiche qu'une fois. Désactive un admin pour lui couper l'accès tout de suite."],
     saisons: ["Ranked", "Saisons", "Chaque saison a ses dates. Le classement repart de zéro au début de chaque saison."],
@@ -72,7 +73,7 @@
     const [crumb, title, sub] = PAGES[tab];
     head.innerHTML = `<div class="crumbs">${esc(crumb)}</div><div class="pagehead-row"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div></div>`;
     main.innerHTML = `<div class="empty">Chargement…</div>`;
-    ({ attente: renderAttente, stats: () => window.SusAdminStats.render(main), prereglage: renderPrereglage, hosts: renderHosts, admins: renderAdmins, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
+    ({ attente: renderAttente, stats: () => window.SusAdminStats.render(main), prereglage: renderPrereglage, sondage: renderSondage, hosts: renderHosts, admins: renderAdmins, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
       .catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
   }
 
@@ -410,6 +411,28 @@
   }
 
   // ------------------------------------------------------------ journal
+  // ------------------------------------------------------------ sondage des roles (21/12/2026) : resultats en direct
+  async function renderSondage() {
+    const d = await api("sondage");
+    const res = d.resultats, COUL = { crew: "#3dbe8b", neutral: "#b8bed0", solo: "#ffa31a", imp: "#c42a4e" };
+    const CAMP = { crew: "Coéquipier", neutral: "Neutre", solo: "Solo", imp: "Imposteur" };
+    const p = (n, t) => t ? Math.round(100 * n / t) + " %" : "–";
+    const lignes = d.sondage.roles.map(r => ({ r, a: res.prefere[r.id] || 0, b: res.deteste[r.id] || 0 }))
+      .sort((x, y) => (y.a - x.a) || (x.b - y.b) || x.r.nom.localeCompare(y.r.nom, "fr"));
+    const fin = new Date(d.sondage.fin);
+    main.innerHTML = `<div class="tiles" style="margin-bottom:16px">
+        <div class="kpi"><b>${res.votants}</b><span>votant${res.votants > 1 ? "s" : ""}</span></div>
+        <div class="kpi"><b>${res.reponses.prefere}</b><span>réponses « préféré »</span></div>
+        <div class="kpi"><b>${res.reponses.deteste}</b><span>réponses « moins aimé »</span></div>
+        <div class="kpi"><b>${d.ouvert ? "Ouvert" : "Terminé"}</b><span>${d.ouvert ? "jusqu'au " + esc(d.sondage.finTexte) : "depuis le " + esc(fin.toLocaleDateString("fr-FR"))}</span></div>
+      </div>
+      <div class="scroll"><table class="plain"><thead><tr><th class="left">Rôle</th><th class="left">Camp</th><th class="left">Préréglages</th><th>Préféré</th><th>%</th><th>Moins aimé</th><th>%</th></tr></thead><tbody>
+      ${lignes.map(l => `<tr><td class="left" style="color:${COUL[l.r.camp]};font-weight:700">${esc(l.r.nom)}</td><td class="left">${esc(CAMP[l.r.camp])}</td><td class="left">${esc(l.r.prereglages.split("").join(" "))}</td>
+        <td>${l.a}</td><td class="muted">${p(l.a, res.reponses.prefere)}</td><td>${l.b}</td><td class="muted">${p(l.b, res.reponses.deteste)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="muted small" style="margin-top:10px">Public : page « Sondage » de Sus Compagnon (lien direct : …/sus-compagnon/#sondage). Un vote par navigateur, au plus 5 navigateurs par connexion internet.</p>`;
+  }
+
   async function renderJournal() {
     const list = await api("journal");
     main.innerHTML = list.length ? `<div class="scroll"><table class="plain"><thead><tr><th>Quand</th><th class="left">Admin</th><th class="left">Action</th><th class="left">Cible</th><th class="left">Détails</th></tr></thead><tbody>

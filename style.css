@@ -423,3 +423,50 @@
   .notif-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .notif-on { color: var(--good); }
   @media (max-width: 1080px) { .lob-page { grid-template-columns: 1fr; } .lob-page .col-side { position: static; } }
+
+  /* Sondage des roles du Ranked (21/12/2026) : sondage.js */
+  .sdg { display: flex; flex-direction: column; gap: 16px; }
+  .sdg-intro p { margin: 8px 0 12px; color: var(--muted); max-width: 760px; }
+  .sdg-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
+  .sdg-ok { color: #3dbe8b; font-weight: 700; }
+  .sdg-err { color: #ff6b78; font-weight: 700; }
+  .sdg-mine { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text); }
+  .sdg-mine svg { color: var(--qc); flex: none; }
+  .sdg-q h2 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 17px; margin-bottom: 14px; }
+  .sdg-q h2 svg { color: var(--qc); flex: none; }
+  .sdg-q h2 em { font-style: normal; font-size: 13px; font-weight: 700; color: var(--qc); padding: 2px 10px; border-radius: 999px;
+                 border: 1px solid color-mix(in srgb, var(--qc) 45%, transparent); }
+  .sdg-q h2 em:empty { display: none; }
+  .sdg-camp + .sdg-camp { margin-top: 14px; }
+  .sdg-camp-t { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 8px; }
+  .sdg-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 8px; }
+  .sdg-role { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; cursor: pointer;
+              padding: 10px 12px 10px 16px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel); color: var(--text);
+              font: inherit; transition: border-color .12s, background .12s, transform .12s; }
+  .sdg-role i { position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rc); }
+  .sdg-role b { font: 600 14px Sora, Manrope, sans-serif; }
+  .sdg-role small { color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: .06em; }
+  .sdg-role:hover { border-color: var(--faint); background: var(--panel2); }
+  .sdg-role:focus-visible { outline: 2px solid var(--qc); outline-offset: 2px; }
+  .sdg-role.on { border-color: var(--qc); background: color-mix(in srgb, var(--qc) 14%, var(--panel)); box-shadow: 0 0 0 1px var(--qc) inset; }
+  .sdg-role.on::after { content: "✓"; position: absolute; right: 10px; top: 9px; font-weight: 800; color: var(--qc); }
+  .sdg-role.ailleurs { opacity: .45; }
+  .sdg-send { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-wrap: wrap;
+              padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--line2); background: rgba(14, 16, 22, .94);
+              backdrop-filter: blur(8px); box-shadow: 0 10px 30px -12px rgba(0, 0, 0, .7); }
+  .sdg-send #sdg-msg { margin-right: auto; font-size: 13px; }
+  .btn:disabled { opacity: .45; cursor: default; filter: none; }
+  .sdg-res { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .sdg-line { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+  .sdg-line + .sdg-line { border-top: 1px solid var(--line-soft); }
+  .sdg-rk { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 8px; font: 700 12px Sora, sans-serif;
+            color: var(--muted); background: var(--panel2); }
+  .sdg-line.top .sdg-rk { color: #1A1407; background: var(--qc); }
+  .sdg-line-main { flex: 1; min-width: 0; }
+  .sdg-line-main > div:first-child { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; font-size: 13.5px; }
+  .sdg-line-main > div:first-child .muted { font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .sdg-home h2 { margin: 6px 0 4px; font-size: 17px; }
+  .sdg-home p { margin: 0 0 12px; font-size: 13px; }
+  .sdg-home .sdg-status { margin-bottom: 12px; }
+  @media (max-width: 760px) { .sdg-res { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) { .sdg-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sdg-role { padding: 9px 10px 9px 14px; } .sdg-role b { font-size: 13px; } }
