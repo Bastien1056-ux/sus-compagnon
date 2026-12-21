@@ -31,6 +31,11 @@
   textarea { width: 100%; min-height: 220px; background: var(--panel); border: 1px solid var(--line2); color: var(--text); border-radius: 9px; padding: 10px 12px; font: 12.5px/1.5 ui-monospace, Consolas, monospace; }
   .keybox { font: 600 14px ui-monospace, Consolas, monospace; word-break: break-all; background: var(--bg); border: 1px dashed var(--gold); border-radius: 8px; padding: 12px; margin: 10px 0; color: var(--gold2); }
   .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .rot-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+  .rot-slot { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--bg); min-width: 0; }
+  .rot-slot.vide { opacity: .6; border-style: dashed; }
+  .rot-lettre { font-family: Sora, sans-serif; font-size: 22px; font-weight: 700; color: var(--gold2, #D6B46E); margin-bottom: 4px; }
+  .rot-slot select, article select { background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
   pre.preset { max-height: 260px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12px; }
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
   .form-grid label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
@@ -67,7 +72,7 @@
   <div id="tabs">
     <button data-tab="attente" class="on">Parties en attente</button>
     <button data-tab="stats">Stats des rôles</button>
-    <button data-tab="prereglage">Préréglage Ranked</button>
+    <button data-tab="prereglage">Rotation Ranked</button>
     <button data-tab="hosts">Hosts</button>
     <button data-tab="admins">Admins</button>
     <button data-tab="saisons">Saisons</button>
@@ -89,8 +94,8 @@
 </main>
 <footer><div class="wrap">Espace réservé à l'admin de Sus Compagnon.</div></footer>
 <script src="config.js?v=acf9bea94b"></script>
-<script src="ranked.js?v=bb356add28"></script>
-<script src="admin-stats.js?v=2c9811a381"></script>
-<script src="admin.js?v=2bbcb446db"></script>
+<script src="ranked.js?v=874866f456"></script>
+<script src="admin-stats.js?v=212ba4c831"></script>
+<script src="admin.js?v=d3cac735ef"></script>
 </body>
 </html>

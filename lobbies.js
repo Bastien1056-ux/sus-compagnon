@@ -45,7 +45,7 @@
     return `<article class="lob ${ouvert ? "" : "busy"}">
       <div class="lob-top"><span class="lob-state ${ouvert ? "open" : "busy"}"><i></i>${ouvert ? "Ouvert" : "En partie"}</span><span class="muted small">${esc(depuis(l.depuis))}</span></div>
       <h3 class="lob-title">${esc(l.carte || "Carte ?")}<small>${esc(l.region || "Région ?")}</small></h3>
-      <div class="lob-meta"><span>Host <b>${esc(l.host)}</b></span>${l.version ? `<span>SusMod ${esc(l.version)}</span>` : ""}</div>
+      <div class="lob-meta"><span>Host <b>${esc(l.host)}</b></span>${l.prereglage ? `<span title="Préréglage Ranked tiré au sort pour la prochaine partie">Préréglage <b>${esc(l.prereglage)}</b></span>` : ""}${l.version ? `<span>SusMod ${esc(l.version)}</span>` : ""}</div>
       <div class="lob-fill"><div><span>${l.joueurs != null ? l.joueurs : "?"} / ${l.places || "?"} joueurs</span><span>${ouvert && l.places ? Math.max(0, l.places - (l.joueurs || 0)) + " place(s)" : ""}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>
       ${ouvert ? blocCode(l, d) : `<div class="lob-code locked"><span>Partie en cours : le lobby rouvrira après la partie.</span></div>`}
     </article>`;

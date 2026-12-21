@@ -51,6 +51,8 @@
     sabotages: { vus: num, repares: num },
   };
   const SABOTAGE_FIELDS = { type: txt(30), debut: num, duree: num, aides: num };
+  // v5 (SusMod 0.6.4, 21/12/2026) : prereglage Ranked tire au sort par le serveur pour cette partie (rotation A/B/C)
+  const PRESET_FIELDS = { tirage: txt(36), id: txt(36), lettre: txt(1), nom: txt(60) };
   const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
   function pick(src, fields) {
     const out = {};
@@ -74,6 +76,11 @@
     if (Array.isArray(g.nonConforme)) out.nonConforme = g.nonConforme.slice(0, 10).map(txt(160));
     if (isObj(g.reglages)) out.reglages = Object.fromEntries(Object.entries(g.reglages)
       .filter(([k]) => /^[A-Za-z0-9_.]{1,100}$/.test(k)).slice(0, 800).map(([k, v]) => [k, txt(60)(v)]));
+    if (isObj(g.prereglage)) {
+      const p = pick(g.prereglage, PRESET_FIELDS);
+      if (!/^[ABC]$/.test(p.lettre || "")) delete p.lettre;
+      out.prereglage = p;
+    }
     return out;
   }
 

@@ -60,7 +60,7 @@
   const PAGES = {
     attente: ["Modération", "Parties en attente", "Parties à vérifier : host pas encore de confiance, contrôles automatiques, ou demande de classement du host."],
     stats: ["Équilibrage", "Stats des rôles", "Victoires, kills, morts, votes et objectifs de chaque rôle, pour équilibrer pendant la saison. Mêmes parties que le site (parties validées)."],
-    prereglage: ["Ranked", "Préréglage Ranked", "Le préréglage actif est vérifié par le mod de chaque host au lancement d'une partie classée."],
+    prereglage: ["Ranked", "Rotation Ranked", "Jusqu'à 3 préréglages (A, B, C). Le serveur en tire un au sort pour chaque partie classée ; SusMod l'applique tout seul chez le host."],
     hosts: ["Hosts", "Hosts", "Les hosts s'inscrivent seuls depuis le launcher (« auto ») et hébergent du Ranked librement. Actif = sa clé fonctionne : décoche pour couper un host. Vérifier ses parties = elles passent en attente."],
     admins: ["Accès", "Admins", "Les personnes qui ont accès à cet espace. La clé d'un nouvel admin ne s'affiche qu'une fois. Désactive un admin pour lui couper l'accès tout de suite."],
     saisons: ["Ranked", "Saisons", "Chaque saison a ses dates. Le classement repart de zéro au début de chaque saison."],
@@ -98,35 +98,89 @@
     }));
   }
 
-  // ------------------------------------------------------------ prereglage Ranked
+  // ------------------------------------------------------------ rotation Ranked (21/12/2026)
+  // Jusqu'a 3 prereglages actifs (A, B, C) avec un poids. Le serveur en tire un au sort pour chaque partie classee
+  // (fonction tirage) et SusMod 0.6.4 l'applique tout seul chez le host. bv.* et jeu.chat : identiques dans toute la rotation.
+  const LETTRES = ["A", "B", "C"];
+  const joli = s => s.replace(/^Role/, "").replace(/^Mod(?=[A-Z])/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
+  const resumeHtml = r => r ? `<div class="adm-meta">Rôles du mod : ${r.mod.length ? esc(r.mod.map(joli).join(", ")) : "aucun"}<br>Rôles du jeu : ${r.jeu.length ? esc(r.jeu.join(", ")) : "aucun"}</div>` : "";
+  const poidsSelect = (v, attr) => `<select ${attr}>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${n === (v || 1) ? "selected" : ""}>poids ${n}</option>`).join("")}</select>`;
+
   async function renderPrereglage() {
     const list = await api("prereglages");
-    const actif = list.find(p => p.actif);
+    const rot = LETTRES.map(l => list.find(p => p.actif && p.lettre === l) || null);
+    const total = rot.reduce((s, p) => s + (p ? (p.poids || 1) : 0), 0);
+    const pct = p => total ? Math.round((p.poids || 1) * 100 / total) + " %" : "–";
     main.innerHTML = `
-      <div class="adm-card"><h3>État</h3>
-        <div class="adm-meta">${actif ? `Actif : <b style="color:var(--good)">${esc(actif.saison)}</b> (${actif.lignes} réglages, depuis le ${fmtDate(actif.active_le)}). Les parties classées hors préréglage deviennent amicales.` : `<b style="color:var(--gold2)">Aucun préréglage actif</b> : les réglages ne sont pas contrôlés en Ranked.`}</div>
-        ${actif ? `<div class="adm-actions"><button class="btn btn-bad" id="desact">Désactiver</button></div>` : ""}
+      <div class="adm-card"><h3>Rotation en cours</h3>
+        <div class="adm-meta">${total ? `Pour chaque partie classée, le serveur tire un de ces préréglages au sort (selon le poids, jamais deux fois de suite le même chez un host). SusMod l'applique tout seul dans le lobby.` : `<b style="color:var(--gold2)">Rotation vide</b> : les réglages ne sont pas contrôlés en Ranked.`}
+          Le mode de chat et les réglages BetterVanilla (lignes jeu.chat et bv.*) doivent être les mêmes dans A, B et C.</div>
+        <div class="rot-slots">${rot.map((p, k) => `<div class="rot-slot${p ? "" : " vide"}" ${p ? `data-id="${esc(p.id)}"` : ""}>
+          <div class="rot-lettre">${LETTRES[k]}</div>
+          ${p ? `<b>${esc(p.saison)}</b>
+            <div class="adm-meta">${p.lignes} réglages · sort ${pct(p)} du temps · 30 j : ${p.tirages30j.joues} partie(s) lancée(s), ${p.tirages30j.recues} reçue(s)</div>
+            ${resumeHtml(p.resume)}
+            <div class="adm-actions">${poidsSelect(p.poids, "data-poids")}<button class="btn btn-bad" data-retirer>Retirer</button></div>`
+          : `<div class="adm-meta">Emplacement libre</div>`}
+          <div class="err"></div></div>`).join("")}</div>
+        ${total ? `<div class="adm-actions"><button class="btn btn-bad" id="vider">Vider la rotation</button></div>` : ""}
         <div class="err" id="pr-err"></div></div>
-      ${list.map(p => `<article class="adm-card" data-id="${esc(p.id)}"><h3>${esc(p.saison)} ${p.actif ? `<span class="tag" style="color:var(--good)">actif</span>` : ""}</h3>
+      <h3 style="margin:18px 0 8px">Préréglages enregistrés</h3>
+      ${list.map(p => `<article class="adm-card" data-id="${esc(p.id)}"><h3>${esc(p.saison)} ${p.actif ? `<span class="tag" style="color:var(--good)">en ${esc(p.lettre)}</span>` : ""}</h3>
         <div class="adm-meta">${p.lignes} réglages · ajouté le ${fmtDate(p.cree_le)}</div>
-        <details style="margin-top:8px"><summary class="adm-meta" style="cursor:pointer">Voir le contenu</summary><pre class="preset">${esc(p.contenu)}</pre></details>
-        ${p.actif ? "" : `<div class="adm-actions"><button class="btn btn-gold" data-act>Activer ce préréglage</button></div>`}
-        <div class="err"></div></article>`).join("")}
+        ${resumeHtml(p.resume)}
+        <details style="margin-top:8px"><summary class="adm-meta" style="cursor:pointer">Voir / modifier le contenu</summary>
+          <div class="form-row"><input data-nom value="${esc(p.saison)}"></div>
+          <textarea data-contenu>${esc(p.contenu)}</textarea>
+          <div class="adm-actions"><button class="btn btn-ghost" data-modifier>Enregistrer les modifications</button></div></details>
+        <div class="adm-actions">Placer en ${LETTRES.map(l => `<button class="btn ${p.actif && p.lettre === l ? "btn-ghost" : "btn-gold"}" data-placer="${l}">${l}</button>`).join("")} ${poidsSelect(p.poids, "data-poids-placer")}</div>
+        <div class="err"></div><div data-aligner></div></article>`).join("")}
       <div class="adm-card"><h3>Ajouter un préréglage</h3>
-        <div class="adm-meta">Format : une ligne « clé=valeur » par réglage (comme config/preset-ranked.txt). Il est ajouté désactivé.</div>
-        <div class="form-row"><input id="pr-saison" placeholder="Nom (ex. Saison 1)"><input id="pr-fichier" type="file" accept=".txt,text/plain"></div>
+        <div class="adm-meta">Le plus simple : dans le jeu, règle tout comme tu veux puis tape <b>!exporter</b> dans le chat du lobby. SusMod écrit le fichier susmod-export-ranked.txt (dossier BepInEx, sous-dossier config) : choisis-le ci-dessous. Format : une ligne « clé=valeur » par réglage. Il est ajouté hors rotation.</div>
+        <div class="form-row"><input id="pr-saison" placeholder="Nom (ex. Chaos contrôlé)"><input id="pr-fichier" type="file" accept=".txt,text/plain"></div>
         <textarea id="pr-contenu" placeholder="jeu.NumImpostors=2&#10;mod.RoleEspion.Active=true"></textarea>
-        <div class="adm-actions"><button class="btn btn-ghost" id="pr-ajout">Ajouter</button></div><div class="err" id="pr-add-err"></div></div>`;
-    const d = $("desact");
-    if (d) d.addEventListener("click", async () => {
-      if (!confirm("Désactiver le préréglage ? Les réglages ne seront plus contrôlés en Ranked.")) return;
+        <div class="adm-actions"><button class="btn btn-ghost" id="pr-ajout">Ajouter</button></div><div class="err" id="pr-add-err"></div></div>
+      <div class="adm-card"><h3>Parties lancées sans partie reçue (30 jours)</h3><div id="pr-sans" class="adm-meta">Chargement…</div></div>`;
+
+    const erreur = (card, e) => { card.querySelector(".err").textContent = e.message.replace(/^FIXES:/, ""); };
+    const v = $("vider");
+    if (v) v.addEventListener("click", async () => {
+      if (!confirm("Vider la rotation ? Les réglages ne seront plus contrôlés en Ranked.")) return;
       try { await api("prereglage_desactiver"); render(); } catch (e) { $("pr-err").textContent = e.message; }
     });
-    main.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", async () => {
-      const card = b.closest("[data-id]");
-      if (!confirm("Activer ce préréglage ? Il remplace le préréglage actif, et les parties classées non conformes deviendront amicales.")) return;
-      try { await api("prereglage_activer", { id: card.dataset.id }); render(); } catch (e) { card.querySelector(".err").textContent = e.message; }
-    }));
+    main.querySelectorAll(".rot-slot[data-id]").forEach(slot => {
+      const p = list.find(x => x.id === slot.dataset.id);
+      slot.querySelector("[data-retirer]").addEventListener("click", async () => {
+        if (!confirm(`Retirer « ${p.saison} » de la rotation ?`)) return;
+        try { await api("prereglage_retirer", { id: p.id }); render(); } catch (e) { erreur(slot, e); }
+      });
+      slot.querySelector("[data-poids]").addEventListener("change", async ev => {
+        try { await api("prereglage_placer", { id: p.id, lettre: p.lettre, poids: Number(ev.target.value) }); render(); } catch (e) { erreur(slot, e); }
+      });
+    });
+    main.querySelectorAll("article[data-id]").forEach(card => {
+      const p = list.find(x => x.id === card.dataset.id);
+      const placer = async (lettre, aligner) => {
+        const poids = Number(card.querySelector("[data-poids-placer]").value);
+        const occupe = list.find(x => x.actif && x.lettre === lettre && x.id !== p.id);
+        if (!aligner && !confirm(`Placer « ${p.saison} » en ${lettre}${occupe ? ` (à la place de « ${occupe.saison} »)` : ""} ? Les prochains tirages pourront le choisir.`)) return;
+        card.querySelector("[data-aligner]").innerHTML = "";
+        try { await api("prereglage_placer", { id: p.id, lettre, poids, aligner: !!aligner }); render(); }
+        catch (e) {
+          erreur(card, e);
+          if (/^FIXES:/.test(e.message)) {
+            card.querySelector("[data-aligner]").innerHTML = `<div class="adm-actions"><button class="btn btn-gold">Reprendre le chat et BetterVanilla de la rotation, puis placer en ${lettre}</button></div>`;
+            card.querySelector("[data-aligner] button").addEventListener("click", () => placer(lettre, true));
+          }
+        }
+      };
+      card.querySelectorAll("[data-placer]").forEach(b => b.addEventListener("click", () => placer(b.dataset.placer, false)));
+      card.querySelector("[data-modifier]").addEventListener("click", async () => {
+        if (p.actif && !confirm(`« ${p.saison} » est dans la rotation (${p.lettre}) : les prochains tirages utiliseront le nouveau contenu. Continuer ?`)) return;
+        try { await api("prereglage_modifier", { id: p.id, saison: card.querySelector("[data-nom]").value, contenu: card.querySelector("[data-contenu]").value }); render(); }
+        catch (e) { erreur(card, e); }
+      });
+    });
     $("pr-fichier").addEventListener("change", e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       f.text().then(t => { $("pr-contenu").value = t; });
@@ -135,6 +189,11 @@
       try { await api("prereglage_ajouter", { saison: $("pr-saison").value, contenu: $("pr-contenu").value }); render(); }
       catch (e) { $("pr-add-err").textContent = e.message; }
     });
+    api("tirages_sans_partie").then(l => {
+      const el = $("pr-sans"); if (!el) return;
+      el.innerHTML = l.length ? l.map(x => `<b>${esc(x.host)}</b> : ${x.sansPartie} sur ${x.joues}`).join("<br>") + "<br>Une partie coupée en cours n'est pas envoyée : quelques-unes sont normales. Beaucoup peut cacher un host qui relance pour changer de préréglage."
+        : "Aucune : toutes les parties classées lancées sont bien arrivées.";
+    }).catch(e => { const el = $("pr-sans"); if (el) el.textContent = e.message; });
   }
 
   // ------------------------------------------------------------ hosts

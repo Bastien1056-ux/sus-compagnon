@@ -870,6 +870,7 @@
         <span>${esc(g.carte)}</span>
         <span class="muted">${fmtTime(g.duree)} · ${g.joueurs.length} joueurs${g.sansImpo ? " · sans imposteur" : ""}</span>
         ${g.ranked === true ? `<span class="tag ranked" title="Partie classée : les points sont dans l'onglet Ranked">classée</span>` : ""}
+        ${g.prereglage && g.prereglage.lettre ? `<span class="tag" title="Préréglage Ranked tiré au sort pour cette partie${g.prereglage.nom ? " : " + esc(g.prereglage.nom) : ""}">préréglage ${esc(g.prereglage.lettre)}</span>` : ""}
         <span class="tag" style="color:${color};margin-left:auto">${esc(g.gagnant)}</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         <div class="det"><div class="scroll"><table class="plain"><thead><tr><th>Joueur</th><th>Rôle</th><th>Résultat</th><th>Kills</th><th>Mort</th><th>Tâches</th><th>Bons votes</th></tr></thead><tbody>
           ${g.joueurs.slice().sort((a, b) => (b.gagne - a.gagne) || a.nom.localeCompare(b.nom)).map(j => `<tr>
@@ -953,6 +954,8 @@
     ["/roles", "Vivant : la composition de la partie (juste les rôles). Mort : qui a quel rôle."],
     ["/taches", "Mort : tes tâches se valident pour aider ton équipe."],
     ["/resume", "Au lobby : le résumé de la dernière partie."],
+    ["/prereglage", "Le préréglage Ranked de la prochaine partie (A, B ou C) et ses rôles."],
+    ["!ranked (host)", "Le host active ou coupe les parties classées. Activées : SusMod applique le préréglage tiré au sort et l'annonce dans le chat."],
   ];
   const roleCards = (list, color) => `<div class="guide-roles">${list.map(([n, t]) => `<div class="role" style="--c:${color}"><b>${esc(n)}</b><p>${esc(t)}</p></div>`).join("")}</div>`;
   // Reglages de chaque role (menu F8 du mod) : [nom du reglage, valeur par defaut, ce qu'on peut choisir]
@@ -1052,6 +1055,18 @@
     bindGuideNav();
     main.querySelectorAll("button.role").forEach(b => b.addEventListener("click", () => openRoleSheet(b.dataset.camp, b.dataset.role)));
   }
+  // Rotation Ranked (21/12/2026) : prereglages de la saison, tires au sort pour chaque partie classee (donnees /donnees)
+  let ROTATION = [];
+  const jolieSection = s => s.replace(/^Role/, "").replace(/^Mod(?=[A-Z])/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
+  function rotationHtml() {
+    if (!ROTATION.length) return "";
+    const total = ROTATION.reduce((s, p) => s + (p.poids || 1), 0);
+    return `<h2 id="g-rotation">Préréglages Ranked</h2><div class="camp-intro">${ROTATION.length > 1
+        ? `Pour chaque partie classée, un de ces préréglages est tiré au sort (jamais deux fois de suite le même chez un host). Le host n'a rien à régler : SusMod l'applique tout seul et l'annonce dans le chat. En partie, tape /prereglage pour savoir lequel est tiré.`
+        : `Le préréglage des parties classées. Le host n'a rien à régler : SusMod l'applique tout seul.`}</div>
+      <div class="guide-roles">${ROTATION.map(p => `<div class="role" style="--c:var(--gold, #D6B46E)"><b>Préréglage ${esc(p.lettre)} · ${esc(p.nom)}</b>
+        <p>${ROTATION.length > 1 ? `Sort environ ${Math.round((p.poids || 1) * 100 / total)} % du temps.<br>` : ""}Rôles du mod : ${p.mod && p.mod.length ? esc(p.mod.map(jolieSection).join(", ")) : "aucun"}.<br>Rôles du jeu : ${p.jeu && p.jeu.length ? esc(p.jeu.join(", ")) : "aucun"}.</p></div>`).join("")}</div>`;
+  }
   // Onglet Parametres divers : tout le reste du mod (modificateurs, modes, evenements, commandes)
   function renderParams() {
     main.innerHTML = `
@@ -1059,7 +1074,8 @@
         <p style="margin:0">Tout ce que le mod ajoute en plus des rôles : les modificateurs, les modes de jeu, les évènements et les commandes du chat.
         Les valeurs indiquées sont celles par défaut ; le host peut les régler.</p>
       </div>
-      <div class="guide-nav" style="margin-top:14px"><a href="#g-mods">Modificateurs</a><a href="#g-modes">Modes de jeu</a><a href="#g-events">Évènements</a><a href="#g-cmds">Commandes du chat</a></div>
+      <div class="guide-nav" style="margin-top:14px">${ROTATION.length ? `<a href="#g-rotation">Préréglages Ranked</a>` : ""}<a href="#g-mods">Modificateurs</a><a href="#g-modes">Modes de jeu</a><a href="#g-events">Évènements</a><a href="#g-cmds">Commandes du chat</a></div>
+      ${rotationHtml()}
       <h2 id="g-mods">Modificateurs</h2><div class="camp-intro">Un bonus ou un malus donné EN PLUS du rôle (au plus trois par partie, un par joueur).
         L'Espion en reçoit toujours un positif et le Bouffon souvent un négatif. Un coéquipier sans rôle a trois fois plus de chances
         de recevoir un modificateur négatif, et un imposteur sans rôle trois fois plus de chances d'en recevoir un positif.</div>
@@ -1391,6 +1407,7 @@
       .then(d => {
         SusRanked.setSeasons(d.saisons); // saisons a dates libres (avant tout calcul Ranked)
         setPatchNotes(d.patchNotes);
+        ROTATION = Array.isArray(d.rotation) ? d.rotation.filter(p => p && /^[ABC]$/.test(p.lettre)) : [];
         const pill = document.getElementById("season-pill");
         if (pill) pill.textContent = seasonTag(currentSeason());
         start(d.parties);

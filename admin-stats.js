@@ -3,7 +3,7 @@
  * Source : /donnees, les mêmes parties validées que le site public (pas besoin de la clé admin). Tout est calculé ici.
  * Par rôle (et par modificateur / statut) : victoires et écart avec le rôle de base du camp, kills, survie, morts,
  * tâches, votes, signalements, points Ranked moyens, objectifs des solos ; puis détail par carte, taille du lobby,
- * semaine et joueur. Filtres : période (saison, mois, depuis un patch note), classées / amicales, carte, taille du lobby,
+ * semaine et joueur. Filtres : période (saison, mois, depuis un patch note), classées / amicales, carte, taille du lobby, préréglage Ranked (A/B/C),
  * et comparaison avec les parties d'avant la période (pour voir l'effet d'un patch).
  */
 (function () {
@@ -50,7 +50,7 @@
   const semaine = jour => R.shiftDay(jour, -((new Date(jour + "T12:00:00Z").getUTCDay() + 6) % 7));
 
   let cache = null; // { d, parties, points, jour, at }
-  const f = { periode: "tout", type: "toutes", carte: "", taille: "", comparer: false, vue: "roles", tri: "n", asc: false, detail: null };
+  const f = { periode: "tout", type: "toutes", carte: "", taille: "", prereglage: "", comparer: false, vue: "roles", tri: "n", asc: false, detail: null };
 
   async function charger(force) {
     if (cache && !force) return cache;
@@ -90,7 +90,8 @@
   function selection(c) {
     const b = bornes(f.periode);
     const base = c.parties.filter(g => (f.type === "toutes" || (f.type === "classees") === (g.ranked === true))
-      && (!f.carte || g.carte === f.carte) && tailleOk(g, f.taille));
+      && (!f.carte || g.carte === f.carte) && tailleOk(g, f.taille)
+      && (!f.prereglage || (g.prereglage && g.prereglage.lettre) === f.prereglage)); // 21/12/2026 : rotation Ranked
     const dans = g => b.cle ? R.seasonKey(g.date) === b.cle : !b.debut || c.jour.get(g.id) >= b.debut;
     return { parties: base.filter(dans), avant: f.comparer && b.debut ? base.filter(g => c.jour.get(g.id) < b.debut) : null };
   }
@@ -203,6 +204,7 @@
     const pers = periodes(c);
     if (!pers.has(f.periode)) f.periode = "tout";
     const cartes = [...new Set(c.parties.map(g => g.carte || "?"))].sort();
+    const lettres = [...new Set(c.parties.map(g => g.prereglage && g.prereglage.lettre).filter(Boolean))].sort();
     const sel = selection(c);
     const A = agreger(sel.parties, c);
     const B = sel.avant ? agreger(sel.avant, c) : null;
@@ -216,6 +218,7 @@
         <select id="st-type" aria-label="Parties">${opt(TYPES, f.type)}</select>
         <select id="st-carte" aria-label="Carte"><option value="">Toutes les cartes</option>${cartes.map(k => `<option ${k === f.carte ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
         <select id="st-taille" aria-label="Taille du lobby">${opt(TAILLES, f.taille)}</select>
+        ${lettres.length || f.prereglage ? `<select id="st-prereglage" aria-label="Préréglage Ranked"><option value="">Tous les préréglages</option>${lettres.map(k => `<option value="${esc(k)}" ${k === f.prereglage ? "selected" : ""}>Préréglage ${esc(k)}</option>`).join("")}</select>` : ""}
         <label class="switch" title="${peutComparer ? "" : "Choisis d'abord une période (saison, mois, patch ou derniers jours)"}"><input type="checkbox" id="st-comparer" ${f.comparer && peutComparer ? "checked" : ""} ${peutComparer ? "" : "disabled"}>Comparer avec avant${B ? ` (${B.tot.parties} parties)` : ""}</label>
         <span class="hint">Données de ${c.at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · <button class="linkbtn" id="st-recharger">Recharger</button></span>
       </div>
@@ -239,7 +242,7 @@
 
     const relire = () => render(main).catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
     const lier = (id, k, conv) => { const el = main.querySelector("#" + id); if (el) el.addEventListener("change", () => { f[k] = conv ? conv(el) : el.value; f.detail = null; relire(); }); };
-    lier("st-periode", "periode"); lier("st-type", "type"); lier("st-carte", "carte"); lier("st-taille", "taille");
+    lier("st-periode", "periode"); lier("st-type", "type"); lier("st-carte", "carte"); lier("st-taille", "taille"); lier("st-prereglage", "prereglage");
     lier("st-comparer", "comparer", el => el.checked);
     main.querySelector("#st-recharger").addEventListener("click", () => { main.innerHTML = `<div class="empty">Chargement…</div>`; render(main, true).catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; }); });
     if (!t.parties) return;
