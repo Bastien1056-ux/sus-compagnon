@@ -61,7 +61,8 @@
     attente: ["Modération", "Parties en attente", "Parties à vérifier : host pas encore de confiance, contrôles automatiques, ou demande de classement du host."],
     stats: ["Équilibrage", "Stats des rôles", "Victoires, kills, morts, votes et objectifs de chaque rôle, pour équilibrer pendant la saison. Mêmes parties que le site (parties validées)."],
     prereglage: ["Ranked", "Préréglage Ranked", "Le préréglage actif est vérifié par le mod de chaque host au lancement d'une partie classée."],
-    hosts: ["Hosts", "Hosts", "Certifié = peut héberger du Ranked. Vérifier ses parties = elles passent en attente. Actif = sa clé fonctionne."],
+    hosts: ["Hosts", "Hosts", "Les hosts s'inscrivent seuls depuis le launcher (« auto ») et hébergent du Ranked librement. Actif = sa clé fonctionne : décoche pour couper un host. Vérifier ses parties = elles passent en attente."],
+    admins: ["Accès", "Admins", "Les personnes qui ont accès à cet espace. La clé d'un nouvel admin ne s'affiche qu'une fois. Désactive un admin pour lui couper l'accès tout de suite."],
     saisons: ["Ranked", "Saisons", "Chaque saison a ses dates. Le classement repart de zéro au début de chaque saison."],
     patch: ["Site", "Patch notes", "Les nouveautés du mod, du site et du launcher, affichées sur Sus Compagnon dès qu'elles sont publiées."],
     journal: ["Historique", "Journal", "Les 100 dernières actions faites dans l'espace admin."],
@@ -71,7 +72,7 @@
     const [crumb, title, sub] = PAGES[tab];
     head.innerHTML = `<div class="crumbs">${esc(crumb)}</div><div class="pagehead-row"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div></div>`;
     main.innerHTML = `<div class="empty">Chargement…</div>`;
-    ({ attente: renderAttente, stats: () => window.SusAdminStats.render(main), prereglage: renderPrereglage, hosts: renderHosts, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
+    ({ attente: renderAttente, stats: () => window.SusAdminStats.render(main), prereglage: renderPrereglage, hosts: renderHosts, admins: renderAdmins, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
       .catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
   }
 
@@ -142,7 +143,7 @@
     const sw = (h, k, label) => `<label class="switch"><input type="checkbox" data-k="${k}" ${h[k] ? "checked" : ""} ${h.admin ? "disabled" : ""}>${label}</label>`;
     main.innerHTML = `
       <div class="scroll"><table class="plain"><thead><tr><th>Host</th><th class="left">Réglages</th><th>Parties</th><th>Dernière partie</th></tr></thead><tbody>
-      ${list.map(h => `<tr data-id="${esc(h.id)}"><td><b>${esc(h.nom)}</b>${h.admin ? ` <span class="tag ranked">admin</span>` : ""}</td>
+      ${list.map(h => `<tr data-id="${esc(h.id)}"><td><b>${esc(h.nom)}</b>${h.admin ? ` <span class="tag ranked">admin</span>` : ""}${h.auto ? ` <span class="tag">auto</span>` : ""}</td>
         <td class="left"><div class="form-row" style="margin:0">${sw(h, "certifie", "Certifié")} ${sw(h, "verifier_parties", "Vérifier ses parties")} ${sw(h, "actif", "Actif")}</div></td>
         <td>${h.parties}</td><td>${h.derniere ? fmtDate(h.derniere) : "–"}</td></tr>`).join("")}
       </tbody></table></div><div class="err" id="h-err"></div>
@@ -164,6 +165,36 @@
         $("h-copier").addEventListener("click", () => navigator.clipboard.writeText(r.cle).then(() => { $("h-copie").textContent = "Copiée."; }));
         $("h-add-err").textContent = "";
       } catch (e) { $("h-add-err").textContent = e.message; }
+    });
+  }
+
+  // ------------------------------------------------------------ admins (21/12/2026)
+  async function renderAdmins() {
+    const list = await api("admins");
+    main.innerHTML = `
+      <div class="scroll"><table class="plain"><thead><tr><th>Admin</th><th class="left">Accès</th></tr></thead><tbody>
+      ${list.map(a => `<tr data-id="${esc(a.id)}"><td><b>${esc(a.nom)}</b>${a.moi ? ` <span class="tag ranked">toi</span>` : ""}</td>
+        <td class="left"><label class="switch"><input type="checkbox" data-k="actif" ${a.actif ? "checked" : ""} ${a.moi ? "disabled" : ""}>Actif</label></td></tr>`).join("")}
+      </tbody></table></div><div class="err" id="a-err"></div>
+      <div class="adm-card" style="margin-top:16px"><h3>Ajouter un admin</h3>
+        <div class="adm-meta">Sa clé s'affiche UNE SEULE FOIS : donne-la-lui en privé. Un admin peut tout faire ici (parties, hosts, préréglage, saisons, patch notes, admins) ; chaque action est notée dans le journal.</div>
+        <div class="form-row"><input id="a-nom" placeholder="Nom de l'admin" maxlength="40">
+          <button class="btn btn-ghost" id="a-creer">Créer</button></div>
+        <div id="a-cle"></div><div class="err" id="a-add-err"></div></div>`;
+    main.querySelectorAll("tr[data-id] input[data-k]").forEach(i => i.addEventListener("change", async () => {
+      if (!i.checked && !confirm("Couper l'accès de cet admin ? Sa clé ne marchera plus.")) { i.checked = true; return; }
+      try { await api("admin_maj", { id: i.closest("tr").dataset.id, actif: i.checked }); $("a-err").textContent = ""; }
+      catch (e) { i.checked = !i.checked; $("a-err").textContent = e.message; }
+    }));
+    $("a-creer").addEventListener("click", async () => {
+      try {
+        const r = await api("admin_creer", { nom: $("a-nom").value });
+        $("a-cle").innerHTML = `<div class="keybox">${esc(r.cle)}</div><button class="btn btn-gold" id="a-copier">Copier la clé</button> <span class="ok-msg" id="a-copie"></span>`;
+        $("a-copier").addEventListener("click", () => navigator.clipboard.writeText(r.cle).then(() => { $("a-copie").textContent = "Copiée."; }));
+        $("a-add-err").textContent = "";
+        const t = await api("admins");
+        main.querySelector("tbody").innerHTML = t.map(a => `<tr data-id="${esc(a.id)}"><td><b>${esc(a.nom)}</b>${a.moi ? ` <span class="tag ranked">toi</span>` : ""}</td><td class="left">${a.actif ? "Actif" : "Inactif"}</td></tr>`).join("");
+      } catch (e) { $("a-add-err").textContent = e.message; }
     });
   }
 

@@ -1,9 +1,10 @@
 /*
  * Sus Compagnon - lobbies Ranked ouverts et notifications (chantier 2, 20/12/2026).
- * Charge apres config.js et auth.js, avant app.js. Pose window.SusLobbies :
+ * Charge apres config.js et appareil.js, avant app.js. Pose window.SusLobbies :
  *   render(main)          page "Lobbies" (liste rafraichie toutes les 20 s tant que la page est affichee)
  *   homeCard(el, ouvrir)  encart de l'accueil, rempli seulement s'il y a au moins un lobby ouvert
- * Le code d'un lobby n'est donne par l'API qu'a un joueur connecte (jeton de SusAuth). Decision du 20/12/2026.
+ * Le code d'un lobby n'est donne par l'API qu'a un appareil lie a un joueur (jeton de SusAppareil, liaison sans compte
+ * du 21/12/2026, en-tete "x-appareil"). Decision du 20/12/2026.
  * Notifications : desactivees par defaut, activables ET desactivables a tout moment, par sujet (lobby, saison).
  */
 (function () {
@@ -12,15 +13,13 @@
   const API = (CFG.api || "").replace(/\/+$/, "");
   const RAFRAICHIR_MS = 20000;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const Auth = () => window.SusAuth || null;
+  const App = () => window.SusAppareil || null;
 
   // ------------------------------------------------------------ API
   async function charger() {
     const entetes = {};
-    const a = Auth();
-    if (a && a.connecte && a.connecte()) {
-      try { const j = await a.jeton(); if (j) entetes.authorization = "Bearer " + j; } catch (e) { /* pas connecte */ }
-    }
+    const a = App();
+    if (a && a.lie && a.lie()) entetes["x-appareil"] = a.jeton();
     const r = await fetch(API + "/lobbies", { headers: entetes, cache: "no-store" });
     let d = null;
     try { d = await r.json(); } catch (e) { /* reponse vide */ }
@@ -35,9 +34,9 @@
 
   function blocCode(l, d) {
     if (l.code) return `<div class="lob-code"><span>Code</span><b>${esc(l.code)}</b><button class="btn btn-ghost lob-copy" data-code="${esc(l.code)}">Copier</button></div>`;
-    const a = Auth();
-    if (a && a.configure && a.configure()) return `<div class="lob-code locked"><span>Code réservé aux joueurs connectés</span><button class="btn btn-gold lob-login">Se connecter</button></div>`;
-    return `<div class="lob-code locked"><span>Le code sera visible pour les joueurs connectés (comptes bientôt disponibles). En attendant, demande-le au host.</span></div>`;
+    const a = App();
+    if (a && a.configure && a.configure()) return `<div class="lob-code locked"><span>Code réservé aux joueurs qui ont lié leur joueur</span><button class="btn btn-gold lob-login">Lier mon joueur</button></div>`;
+    return `<div class="lob-code locked"><span>Code réservé aux joueurs qui ont lié leur joueur. En attendant, demande-le au host.</span></div>`;
   }
 
   function carte(l, d) {
@@ -91,8 +90,8 @@
     liste.querySelectorAll(".lob-login").forEach(b => b.addEventListener("click", () => { const l = document.getElementById("login"); if (l) l.click(); }));
   }
 
-  // la connexion change : on recharge la liste (le code apparait ou disparait)
-  window.addEventListener("sus-auth", () => { if (document.getElementById("lob-root")) charger().then(afficher).catch(() => {}); });
+  // la liaison change : on recharge la liste (le code apparait ou disparait)
+  window.addEventListener("sus-appareil", () => { if (document.getElementById("lob-root")) charger().then(afficher).catch(() => {}); });
 
   // ------------------------------------------------------------ encart de l'accueil
   function homeCard(el, ouvrir) {

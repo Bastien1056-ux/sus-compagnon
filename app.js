@@ -1246,183 +1246,89 @@
   bindLauncher(document.querySelector(".topbar"));
   document.getElementById("launcher-btn").setAttribute("data-launcher", "");
   document.getElementById("launcher-btn").addEventListener("click", e => { e.preventDefault(); launcherInfo(); });
-  // ---------------------------------------------------------------- comptes joueurs (phase 3, 20/12/2026)
-  // Connexion (Discord ou code par e-mail) avec auth.js, puis "Mon compte" : joueur lie, code /lier, suppression.
+  // ---------------------------------------------------------------- joueur lie (liaison SANS compte, 21/12/2026)
+  // Plus de connexion Discord / e-mail (refus des moderateurs). Le joueur tape /cmd lier en jeu, recoit un code en prive
+  // et l'entre ici : ce navigateur se souvient de son joueur (appareil.js). Il voit alors son rang et les codes des lobbies.
   const loginBtn = document.getElementById("login");
-  const AUTH = window.SusAuth;
-  let moi = null; // reponse de l'API compte (action "moi") : { identite, compte, liaison }
+  const APP = window.SusAppareil;
   const sheetSmall = () => document.getElementById("sheet").classList.add("small");
   const sheetHead = t => `<header><h2 style="margin:0">${esc(t)}</h2><button class="close" id="close">Fermer</button></header>`;
   const authMsg = (txt, ok) => { const el = document.getElementById("auth-msg"); if (el) { el.textContent = txt || ""; el.className = "auth-msg" + (ok ? " ok" : ""); } };
   function majBouton() {
-    loginBtn.textContent = AUTH && AUTH.connecte() ? "Mon compte" : "Se connecter";
+    loginBtn.textContent = APP && APP.lie() ? "Mon joueur" : "Lier mon joueur";
     loginBtn.title = "";
   }
 
-  function openLogin(erreur) {
-    if (!AUTH || !AUTH.configure()) { // auth.js pas encore charge par la page : comme avant (comptes "bientot")
-      showSheet(`${sheetHead("Comptes joueurs")}<p class="muted" style="margin:14px 0 0">Les comptes arrivent bientôt : connexion avec Discord ou par e-mail, puis lien avec ton code ami en tapant une commande dans un lobby classé.</p>`);
-      sheetSmall();
-      return;
-    }
-    showSheet(`${sheetHead("Se connecter")}
-      <p class="muted" style="margin:14px 0 18px">Ton compte relie Sus Compagnon à ton joueur dans le jeu : ton rang, ton profil, et bientôt les lobbies Ranked. Rien de ton compte n'est affiché publiquement.</p>
-      <button class="btn auth-discord" id="auth-discord">${DISCORD_ICON}Continuer avec Discord</button>
-      <div class="auth-sep"><span>ou par e-mail</span></div>
-      <form class="auth-form" id="auth-mail" novalidate>
-        <input type="email" id="auth-email" placeholder="ton@adresse.fr" autocomplete="email" required>
-        <button class="btn btn-gold" type="submit">Recevoir un code</button>
-      </form>
-      <form class="auth-form" id="auth-code" novalidate hidden>
-        <input type="text" id="auth-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code à 6 chiffres" required>
-        <button class="btn btn-gold" type="submit">Valider</button>
-        <button class="btn btn-ghost" type="button" id="auth-retour">Changer d'adresse</button>
+  function openLier(erreur) {
+    showSheet(`${sheetHead("Lier mon joueur")}
+      <p class="muted" style="margin:14px 0 4px">Relie ce navigateur à ton joueur dans Among Us : ton rang, ton profil, et les codes des lobbies Ranked ouverts. Pas de compte, pas d'e-mail.</p>
+      <ol class="acc-steps">
+        <li>Rejoins un lobby hébergé avec <b>SusMod</b>.</li>
+        <li>Tape dans le chat : <code>/cmd lier</code>. Avec BetterVanilla : <code>!lier</code>, ou <code>/w ${esc("NomDuHost")} lier</code>.</li>
+        <li>SusMod t'envoie en privé un code de 6 lettres. Entre-le ici dans les 15 minutes.</li>
+      </ol>
+      <form class="auth-form" id="lier-form" novalidate>
+        <input type="text" id="lier-code" maxlength="9" placeholder="Code reçu en jeu (ex. KBPZQX)" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        <button class="btn btn-gold" type="submit">Lier</button>
       </form>
       <p class="auth-msg" id="auth-msg" role="status"></p>
-      <p class="muted" style="font-size:12px;margin:14px 0 0">En te connectant, tu acceptes notre <a href="vie-privee.html">politique de vie privée</a>.</p>`);
+      <p class="muted" style="font-size:12px;margin:14px 0 0">À faire une fois sur chaque appareil (téléphone, PC). Ton joueur est reconnu par ton code ami : changer de pseudo ne casse pas la liaison. <a href="vie-privee.html">Vie privée</a></p>`);
     sheetSmall();
     if (erreur) authMsg(erreur);
-    if (!AUTH || !AUTH.configure()) { authMsg("La connexion n'est pas encore activée."); return; }
-    let email = "";
-    document.getElementById("auth-discord").addEventListener("click", () => {
-      authMsg("Redirection vers Discord…", true);
-      AUTH.connexionDiscord().catch(e => authMsg(e.message));
-    });
-    document.getElementById("auth-mail").addEventListener("submit", async e => {
+    if (!APP || !APP.configure()) { authMsg("La liaison n'est pas disponible pour le moment."); return; }
+    const champ = document.getElementById("lier-code");
+    champ.focus();
+    document.getElementById("lier-form").addEventListener("submit", async e => {
       e.preventDefault();
-      email = document.getElementById("auth-email").value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { authMsg("Adresse e-mail invalide."); return; }
-      authMsg("Envoi du code…", true);
-      try {
-        await AUTH.envoyerCode(email);
-        document.getElementById("auth-mail").hidden = true;
-        document.getElementById("auth-code").hidden = false;
-        document.getElementById("auth-otp").focus();
-        authMsg(`Code envoyé à ${email}. Regarde aussi dans les spams.`, true);
-      } catch (err) { authMsg(err.message); }
-    });
-    document.getElementById("auth-code").addEventListener("submit", async e => {
-      e.preventDefault();
-      const code = document.getElementById("auth-otp").value.replace(/\D/g, "");
-      if (code.length !== 6) { authMsg("Le code fait 6 chiffres."); return; }
       authMsg("Vérification…", true);
-      try { await AUTH.verifierCode(email, code); await chargerMoi(); openAccount(); }
+      try { await APP.lier(champ.value); majBouton(); openMonJoueur(); }
       catch (err) { authMsg(err.message); }
     });
-    document.getElementById("auth-retour").addEventListener("click", () => {
-      document.getElementById("auth-code").hidden = true;
-      document.getElementById("auth-mail").hidden = false;
-      authMsg("");
-    });
-  }
-
-  async function chargerMoi() {
-    moi = await AUTH.compte("moi");
-    majBouton();
-    return moi;
   }
 
   /** Bloc "Mon joueur" : rang de la saison en cours si le joueur lie a des parties classees. */
-  function blocJoueur(l) {
-    const p = S && S.byUid.get(l.uid);
-    const nom = p ? p.name : (l.nom_en_jeu || "Joueur");
-    const rk = S ? seasonFor(currentSeason()).find(x => x.uid === l.uid) : null;
+  function blocJoueur(j) {
+    const p = S && S.byUid.get(j.uid);
+    const nom = p ? p.name : (j.nom || "Joueur");
+    const rk = S ? seasonFor(currentSeason()).find(x => x.uid === j.uid) : null;
     const rangTxt = rk ? `${badge(rk.rank)} <span class="muted">${rk.pts} points${rk.placed ? "" : " · en placement"}</span>` : `<span class="muted">Pas encore de partie classée cette saison.</span>`;
     return `<div class="acc-player">
         ${avatar(nom, p ? p.fav.hex : "#888", "big")}
         <div><div class="acc-name">${esc(nom)}</div><div class="acc-rank">${rangTxt}</div>
-        <div class="muted" style="font-size:12px;margin-top:4px">Lié le ${esc(fmtDate(l.lie_le))}${p ? ` · ${pl(p.games, "partie", "parties")}` : ""}</div></div>
+        <div class="muted" style="font-size:12px;margin-top:4px">Lié le ${esc(fmtDate(j.lie_le))}${p ? ` · ${pl(p.games, "partie", "parties")}` : ""}</div></div>
       </div>
       <div class="acc-actions">
         ${p ? `<button class="btn btn-gold" id="acc-profil">Voir mon profil</button>` : ""}
         ${rk ? `<button class="btn" id="acc-rang">Voir mon rang</button>` : ""}
-        <button class="btn btn-ghost" id="acc-delier">Délier</button>
       </div>`;
   }
 
-  function openAccount() {
-    if (!moi) { openLogin(); return; }
-    const id = moi.identite || {}, l = moi.liaison;
-    showSheet(`${sheetHead("Mon compte")}
-      <p class="muted" style="margin:10px 0 0">Connecté ${id.fournisseur === "discord" ? "avec Discord" : "par e-mail"} : <b style="color:var(--text)">${esc(id.nom || "")}</b></p>
-      <section class="acc-sec"><h3>Mon joueur</h3>
-        ${l ? blocJoueur(l) : `<p class="muted" style="margin:0 0 12px">Ton compte n'est pas encore lié à ton joueur dans Among Us.</p>
-          <div id="acc-code"><button class="btn btn-gold" id="acc-lier">Lier mon compte au jeu</button></div>`}
-      </section>
+  function openMonJoueur() {
+    const j = APP && APP.joueur();
+    if (!j) { openLier(); return; }
+    showSheet(`${sheetHead("Mon joueur")}
+      <section class="acc-sec" style="border-top:0;margin-top:6px;padding-top:6px">${blocJoueur(j)}</section>
       <p class="auth-msg" id="auth-msg" role="status"></p>
       <section class="acc-sec acc-bas">
-        <button class="btn btn-ghost" id="acc-deco">Se déconnecter</button>
+        <button class="btn btn-ghost" id="acc-delier">Délier cet appareil</button>
         <a class="btn btn-ghost" href="vie-privee.html">Vie privée</a>
-        <button class="btn btn-ghost acc-danger" id="acc-suppr">Supprimer mon compte</button>
       </section>`);
     sheetSmall();
     const on = (sel, f) => { const el = document.getElementById(sel); if (el) el.addEventListener("click", f); };
-    on("acc-profil", () => openPlayer(l.uid));
-    on("acc-rang", () => openRanked(l.uid));
+    on("acc-profil", () => openPlayer(j.uid));
+    on("acc-rang", () => openRanked(j.uid));
     on("acc-delier", async () => {
-      if (!confirm("Délier ton compte de ce joueur ? Tu pourras le relier avec un nouveau code.")) return;
-      try { await AUTH.compte("delier"); await chargerMoi(); openAccount(); } catch (e) { authMsg(e.message); }
-    });
-    on("acc-lier", async () => {
-      authMsg("Création du code…", true);
-      try {
-        const c = await AUTH.compte("code_liaison");
-        document.getElementById("acc-code").innerHTML = `
-          <div class="acc-code-box"><div class="muted" style="font-size:12px">Ton code (valable ${c.minutes} minutes, une seule fois)</div>
-            <div class="acc-code-val">${esc(c.code)}</div></div>
-          <ol class="acc-steps">
-            <li>Rejoins un lobby hébergé avec <b>SusMod</b> (un lobby Ranked, par exemple).</li>
-            <li>Tape dans le chat : <code>/cmd lier ${esc(c.code)}</code> (avec « /cmd », seul le host voit ton code).</li>
-            <li>SusMod te répond en privé. Reviens ici et clique sur « C'est fait ».</li>
-          </ol>
-          <button class="btn btn-gold" id="acc-verif">C'est fait</button>`;
-        authMsg("");
-        on("acc-verif", async () => {
-          try { await chargerMoi(); if (moi.liaison) openAccount(); else authMsg("Pas encore lié. Vérifie le code tapé dans le jeu, puis réessaie."); }
-          catch (e) { authMsg(e.message); }
-        });
-      } catch (e) { authMsg(e.message); }
-    });
-    on("acc-deco", async () => { await AUTH.deconnexion(); moi = null; majBouton(); closeModal(); });
-    on("acc-suppr", () => openSuppression());
-  }
-
-  function openSuppression() {
-    showSheet(`${sheetHead("Supprimer mon compte")}
-      <p class="muted" style="margin:14px 0 8px">Ton compte Sus Compagnon, sa liaison à ton joueur et tes codes seront <b style="color:var(--text)">effacés tout de suite et définitivement</b>.</p>
-      <p class="muted" style="margin:0 0 14px">Tes parties restent dans les statistiques, avec ton pseudo en jeu, comme pour tous les joueurs sans compte.</p>
-      <form class="auth-form" id="suppr-form" novalidate>
-        <input type="text" id="suppr-conf" placeholder="Tape SUPPRIMER" autocomplete="off">
-        <button class="btn acc-danger-plein" type="submit">Supprimer définitivement</button>
-        <button class="btn btn-ghost" type="button" id="suppr-annuler">Annuler</button>
-      </form>
-      <p class="auth-msg" id="auth-msg" role="status"></p>`);
-    sheetSmall();
-    document.getElementById("suppr-annuler").addEventListener("click", openAccount);
-    document.getElementById("suppr-form").addEventListener("submit", async e => {
-      e.preventDefault();
-      if (document.getElementById("suppr-conf").value.trim() !== "SUPPRIMER") { authMsg("Tape SUPPRIMER en majuscules pour confirmer."); return; }
-      authMsg("Suppression…", true);
-      try {
-        await AUTH.compte("supprimer", { confirmation: "SUPPRIMER" });
-        await AUTH.deconnexion();
-        moi = null; majBouton();
-        showSheet(`${sheetHead("Compte supprimé")}<p class="muted" style="margin:14px 0 0">Ton compte et sa liaison sont effacés. Tu peux en recréer un quand tu veux.</p>`);
-        sheetSmall();
-      } catch (err) { authMsg(err.message); }
+      if (!confirm("Délier cet appareil ? Tu pourras le relier avec un nouveau code (/cmd lier en jeu).")) return;
+      await APP.delier(); majBouton(); closeModal();
     });
   }
 
-  const DISCORD_ICON = `<svg width="18" height="14" viewBox="0 0 71 55" aria-hidden="true"><path fill="currentColor" d="M60.1 4.9A58.5 58.5 0 0 0 45.6.4a40 40 0 0 0-1.8 3.7 54 54 0 0 0-16.2 0A39 39 0 0 0 25.8.4 58.4 58.4 0 0 0 11.3 4.9C2.1 18.6-.4 32 .9 45.2a58.8 58.8 0 0 0 17.9 9 43 43 0 0 0 3.8-6.2 38 38 0 0 1-6-2.9l1.5-1.1a42 42 0 0 0 35.8 0l1.5 1.1a38 38 0 0 1-6 2.9 43 43 0 0 0 3.8 6.2 58.6 58.6 0 0 0 17.9-9c1.5-15.3-2.6-28.6-11-40.3ZM23.7 37.1c-3.5 0-6.4-3.2-6.4-7.1s2.8-7.1 6.4-7.1 6.5 3.2 6.4 7.1c0 3.9-2.8 7.1-6.4 7.1Zm23.6 0c-3.5 0-6.4-3.2-6.4-7.1s2.8-7.1 6.4-7.1 6.5 3.2 6.4 7.1c0 3.9-2.8 7.1-6.4 7.1Z"/></svg>`;
-
-  loginBtn.addEventListener("click", () => { if (AUTH && AUTH.connecte()) { if (moi) openAccount(); else chargerMoi().then(openAccount).catch(e => openLogin(e.message)); } else openLogin(); });
-  if (AUTH) {
-    AUTH.onChange(majBouton);
-    AUTH.demarrer().then(({ session, erreur }) => {
-      majBouton();
-      if (erreur) openLogin(erreur);
-      else if (session) chargerMoi().then(() => { if (new URLSearchParams(location.search).has("compte")) openAccount(); }).catch(e => console.warn("compte :", e.message));
-    });
+  loginBtn.addEventListener("click", () => { if (APP && APP.lie()) openMonJoueur(); else openLier(); });
+  majBouton();
+  if (APP) {
+    APP.onChange(majBouton);
+    // verifie en fond que le serveur connait toujours cet appareil (delie ailleurs, ou efface par un admin)
+    if (APP.lie()) APP.moi().catch(e => console.warn("appareil :", e.message));
   }
 
   // ---------------------------------------------------------------- recherche de joueur (barre du haut)
