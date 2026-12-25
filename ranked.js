@@ -17,7 +17,7 @@
   "use strict";
 
   // ------------------------------------------------------------ nettoyage des parties
-  const IMP_MODS = ["Virus", "Déménageur", "Serial killer", "Blackout", "Vampire", "Grimeur", "Pingouin"];
+  const IMP_MODS = ["Virus", "Déménageur", "Serial killer", "Blackout", "Vampire", "Grimeur", "Pingouin", "Kamikaze", "Montagnard"];
 
   /** Anciennes parties : le role du mod de la partie PRECEDENTE pouvait rester colle a un joueur (corrige dans le mod 1.17.1). */
   function clean(j) {
@@ -220,7 +220,9 @@
     const d = [];
     if (j.gagne) {
       const w = WIN_PTS[camp] || 15;
-      d.push(j.mort ? ["Victoire (mort : moitié)", Math.round(w / 2)] : ["Victoire (" + camp.toLowerCase() + ")", w]);
+      // 0.6.7 : le Kamikaze mort dans sa propre explosion ne perd pas la moitie de sa victoire
+      const deadForWin = j.mort && j.mort.cause !== "explosion";
+      d.push(deadForWin ? ["Victoire (mort : moitié)", Math.round(w / 2)] : ["Victoire (" + camp.toLowerCase() + ")", w]);
     } else d.push(["Défaite", LOSS_PTS[camp] || -8]);
     if (j.kills) d.push(["Kills", 3 * j.kills]);
     if (j.votes && j.camp === "Coéquipier" && !j.infecte && !j.amoureux) {

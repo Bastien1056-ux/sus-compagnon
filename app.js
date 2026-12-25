@@ -897,20 +897,24 @@
       ["Espion", "Les imposteurs le voient en rouge, comme l'un des leurs, de quoi semer le doute. Ils peuvent quand même le tuer, mais les pouvoirs des rôles imposteurs ne marchent pas sur lui (par exemple, le Grimeur ne bloque pas le signalement de son corps). S'il y a des modificateurs dans la partie, il en reçoit toujours un positif."],
       ["Shérif", "Il tire en caressant son familier à côté d'un joueur. S'il vise un imposteur, celui-ci meurt ; s'il se trompe, c'est le Shérif qui meurt. Ses tirs sont limités."],
       ["Voyante", "En réunion, elle vote pour un joueur (son vote est annulé, elle peut revoter) et reçoit en privé deux rôles : le vrai et un autre au hasard. Si le joueur est imposteur ou solo, l'autre rôle est toujours un rôle coéquipier. Ses visions sont limitées, se débloquent avec ses tâches (par défaut, la 1re après 4 tâches faites et la 2e après 8) et ne marchent pas si les communications sont sabotées. Certaines parties, elle est bavarde : elle apprend alors son camp, et tout le monde entend trois rôles possibles pour le joueur regardé, dont le vrai."],
-      ["Traqueur", "En réunion, il vote pour un joueur (son vote est annulé, il peut revoter). Pendant la manche suivante, il voit dans quelle salle se trouve ce joueur, puis il reçoit tout son trajet à la réunion d'après."],
-      ["Petite fille", "Elle voit qui a voté pour qui à chaque réunion, même quand les votes sont anonymes pour les autres."],
+      ["Traqueur", "En réunion, il vote pour un joueur (son vote est annulé, il peut revoter). Pendant la manche suivante, il voit dans quelle salle se trouve ce joueur, puis il reçoit tout son trajet à la réunion d'après. Deux fois par partie."],
+      ["Mentaliste", "Coéquipier. Pendant une réunion, il vote pour deux joueurs l'un après l'autre (ses votes sont annulés) et apprend en privé s'ils sont du même camp. Il peut voter pour lui-même pour comparer quelqu'un à lui."],
+      ["Mécanicien", "Coéquipier. Il court 25 % plus vite tant qu'un sabotage est actif. Les communications sont réparées dès qu'il se met sur leur console, et le réacteur (laboratoire, crash) dès qu'il pose la main sur une des deux consoles."],
+      ["Petite fille", "Elle lit les chats secrets des imposteurs et du couple, sans savoir qui parle. À chaque réunion, elle vote pour un joueur (son vote est annulé, elle peut revoter) et voit en privé pour qui ce joueur vote. Quand les lumières sont coupées, elle court plus vite."],
     ]},
     { id: "neutral", title: "Rôles neutres", color: C.neutral, intro: "Ils gagnent EN PLUS du camp gagnant, quel qu'il soit, si leur objectif est rempli.", roles: [
-      ["Survivant", "Il gagne avec les gagnants s'il est encore en vie à la fin. Ses tâches aident les coéquipiers. En restant immobile un moment, il enfile un gilet qui le protège d'un kill pendant quelques secondes."],
-      ["Parieur", "Chaque fois qu'il vote pour un imposteur en réunion, il gagne un point. Avec assez de points, il a gagné son pari : il gagne avec les gagnants, même s'il est mort."],
-      ["Avocat", "Il reçoit un client, en général un imposteur, qu'il voit en jaune. Si son client est vivant à la fin, l'Avocat gagne avec les gagnants. Si le client meurt, l'Avocat devient Survivant."],
+      ["Survivant", "Il gagne avec les gagnants s'il est encore en vie à la fin. Ses tâches aident les coéquipiers. Pour le jeu, il est Ingénieur : son bouton vent lui fait enfiler un gilet (il ressort tout de suite de la vent), qui le protège d'un kill pendant quelques secondes. Il a un gilet au départ, un de plus à la moitié de ses tâches et un de plus quand il les a toutes faites."],
+      ["Collectionneur", "Neutre. Il collectionne les votes contre lui : quand il en a reçu 6 au total sur la partie (pas le sien), il gagne avec les gagnants à la fin, même s'il est mort. En couple, tout le couple gagne alors avec lui."],
+      ["Parieur", "Chaque fois qu'il vote pour un imposteur en réunion, il gagne un point. Avec assez de points, il a gagné son pari : il gagne avec les gagnants, même s'il est mort. Il a des tâches (qui n'aident pas les équipiers) : à la moitié, puis quand il les a toutes faites, il gagne un vote en plus pour la réunion suivante : il vote, puis revote (la même personne ou une autre). Chaque imposteur différent visé dans une réunion lui rapporte un point."],
+      ["Avocat", "Il reçoit un client, un coéquipier ou un rôle solo (sans connaître son rôle), qu'il voit en jaune. Si son client est vivant à la fin, l'Avocat gagne avec les gagnants. Il a des tâches : quand il les a toutes faites, il peut protéger son client à une réunion en votant pour lui (son vote est annulé, il peut revoter) : les votes contre son client ne comptent pas. Si le client meurt, l'Avocat devient simple coéquipier."],
     ]},
     { id: "solo", title: "Rôles solo", color: C.solo, intro: "Ils gagnent SEULS : la partie s'arrête dès que l'un d'eux réussit. Ils n'ont pas de tâches (sauf le Task-man).", roles: [
-      ["Task-man", "Il a plus de tâches que les autres, mais aucune tâche longue : seulement des tâches courtes et les tâches communes. S'il les finit toutes en restant en vie, il gagne seul."],
+      ["Task-man", "Il a plus de tâches que les autres, mais une seule tâche longue : le reste en tâches courtes et communes. S'il les finit toutes en restant en vie, il gagne seul."],
       ["Joueur de flûte", "Il charme les joueurs en restant immobile à côté d'eux, ou en votant pour eux en réunion. Quand tout le monde est charmé (les morts comptent), il gagne seul. Quand il en a charmé beaucoup, la liste des charmés est annoncée à tous. Il peut voter pour lui-même pour se mettre dans cette liste et bluffer : ce vote se voit comme un vote normal, mais il ne compte pas."],
       ["Bouffon", "Il gagne seul s'il se fait éjecter par un vote ; son vote contre lui-même s'affiche, mais il ne compte pas. Quand il ne reste plus beaucoup de joueurs, il devient coéquipier. S'il y a des modificateurs dans la partie, il a de grandes chances d'en recevoir un négatif."],
       ["Ange déchu", "Il reçoit une cible, en violet pour lui. Si elle est éjectée en réunion pendant qu'il est en vie, il gagne seul. Si sa cible meurt autrement, ou quand il reste peu de joueurs, il devient coéquipier."],
-      ["Cupidon et couple", "Cupidon choisit deux amoureux en restant immobile à côté d'eux (ou le couple est tiré au hasard). Les amoureux se voient en rose. Si l'un meurt, l'autre meurt aussi (si l'un est éjecté, l'autre meurt sans laisser de corps). Ils gagnent ensemble s'ils sont les derniers en vie ; tant que Cupidon est vivant, ils doivent gagner à trois avec lui. Sans Cupidon, deux amoureux du même camp gagnent aussi avec leur camp. En réunion, Cupidon peut protéger un amoureux de l'éjection en votant pour lui (ça ne marche pas à tous les coups)."],
+      ["Cupidon et couple", "Cupidon choisit deux amoureux en restant immobile à côté d'eux (ou le couple est tiré au hasard). Les amoureux se voient en rose. Si l'un meurt, l'autre meurt aussi (si l'un est éjecté, l'autre meurt sans laisser de corps). Ils gagnent ensemble s'ils sont les derniers en vie ; tant que Cupidon est vivant, ils doivent gagner à trois avec lui. Cupidon gagne avec le couple, même s'il est mort. À la première réunion après la formation du couple, Cupidon apprend les rôles des deux amoureux. Sans Cupidon, deux amoureux du même camp gagnent aussi avec leur camp. En réunion, Cupidon peut protéger un amoureux de l'éjection en votant pour lui (ça ne marche pas à tous les coups)."],
+      ["Vautour", "Solo. Quand il signale un corps, il le mange : pas de réunion, et plus personne ne peut le signaler. S'il mange 3 corps en restant en vie, il gagne seul. Il est prévenu quelques secondes après chaque mort."],
       ["Tango", "Il connaît les imposteurs (en rouge pour lui). S'il reste collé à eux assez longtemps au total, en restant en vie, il gagne seul. S'il n'y a plus d'imposteur en vie, il devient coéquipier."],
       ["Martyr", "S'il se fait tuer par un imposteur au début de la partie, il gagne seul. Éjecté, il perd. S'il survit trop longtemps, il devient coéquipier."],
     ]},
@@ -918,10 +922,12 @@
       ["Virus", "Quand il est le dernier imposteur en vie (et qu'il reste assez de coéquipiers), son kill infecte sa cible au lieu de la tuer : l'infecté rejoint les imposteurs et tue en caressant son familier."],
       ["Déménageur", "Ses premiers kills envoient le corps de la victime ailleurs sur la carte."],
       ["Serial killer", "Son cooldown de kill commence plus long, puis baisse à chaque kill."],
-      ["Blackout", "Les sabotages qu'il lance sont plus forts : lumières impossibles à réparer pendant un moment, lumières qui baissent pendant le réacteur. Quand il sabote les communications, son cooldown de kill repart : il peut tuer tout de suite."],
+      ["Blackout", "Les sabotages qu'il lance sont plus forts : lumières impossibles à réparer pendant un moment, lumières qui baissent pendant le réacteur. Quand il sabote les communications, son cooldown de kill repart : il peut tuer tout de suite. Tant qu'un sabotage est actif, il court plus vite."],
       ["Vampire", "Son kill est une morsure : la victime ne meurt pas tout de suite, mais quelques secondes plus tard, là où elle se trouve."],
-      ["Grimeur", "Il passe pour un coéquipier auprès du Montreur d'ours et de la Voyante, et le corps de ses victimes ne peut pas être signalé pendant un moment. Tant qu'il est en vie, il peut aussi grimer son allié imposteur auprès d'eux, et cacher ses kills à l'Enquêteur de génie (ni alerte du cadavre, ni suspects)."],
-      ["Pingouin", "Son premier appui sur Tuer enlève sa cible : elle est collée à lui et le suit partout, à la vue de tous. Il réappuie sur Tuer pour la tuer où il veut. S'il attend trop, elle meurt d'elle-même ; si une réunion commence avant, elle est relâchée vivante."],
+      ["Grimeur", "Il passe pour un coéquipier auprès du Montreur d'ours et de la Voyante, et le corps de ses victimes ne peut pas être signalé pendant un moment. Tant qu'il est en vie, il peut aussi grimer son allié imposteur auprès d'eux, et cacher ses kills à l'Enquêteur de génie (ni alerte du cadavre, ni suspects). Une fois par partie, il peut voter pour un joueur pour le GRIMER (son vote est annulé, il peut revoter) : ce joueur passe pour un imposteur auprès de la Voyante, de l'Enquêteur de génie et du Montreur d'ours, dès le vote et jusqu'à la fin de la réunion suivante."],
+      ["Montagnard", "Imposteur. Son bouton de métamorphose pose un piège invisible à ses pieds (2 pièges). Un joueur qui marche dessus est immobilisé 5 secondes et le Montagnard est prévenu. S'il le tue pendant ce temps, il récupère son piège."],
+      ["Kamikaze", "Imposteur. Son bouton de métamorphose déclenche une explosion : tous les joueurs autour de lui meurent (même les imposteurs), et lui aussi. En Ranked, chaque mort de l'explosion compte comme un de ses kills, et sa mort ne lui fait pas perdre de points."],
+      ["Pingouin", "Son premier appui sur Tuer enlève sa cible : elle est collée à lui et le suit partout, à la vue de tous. Il réappuie sur Tuer pour la tuer où il veut, quand il veut (sans attendre). S'il attend trop, elle meurt d'elle-même ; si une réunion commence avant, elle est relâchée vivante."],
     ]},
   ];
   /** Description d'un role du guide (sondage des roles, 21/12/2026). Le Juge est un role du jeu, pas du mod. */
@@ -935,6 +941,9 @@
     ["Contagieux", "Celui qui le tue a un cooldown de kill doublé."],
     ["Paresseux", "Il a environ moitié moins de tâches."],
     ["Bras long", "Imposteur : sa distance de kill est plus longue."],
+    ["Inuit", "Pendant la Tempête de neige, il n'est pas ralenti et ne meurt pas de froid : dehors, il court même 10 % plus vite."],
+    ["Givré", "S'il meurt, son tueur est ralenti de 15 % pendant 10 secondes. S'il est éjecté, tous ceux qui ont voté contre lui le sont."],
+    ["Père Noël", "À chaque réunion, il vote pour un joueur (son vote est annulé, il peut revoter) : ce joueur reçoit un modificateur au hasard en cadeau, s'il n'en a pas déjà un."],
   ];
   const MODES = [
     ["Normal", "Chaque rôle a sa chance d'être tiré (ou un nombre fixe de rôles par camp, si le host l'a choisi)."],
@@ -950,6 +959,7 @@
     ["Panne générale", "Les lumières sautent juste après la réunion."],
     ["Lune de sang", "Pendant une manche, quand les lumières sont coupées, les imposteurs tuent plus vite (cooldown de kill à 50 %) et courent plus vite (130 %)."],
     ["Grand mélange", "Pendant une manche, si les communications sont sabotées, tout le monde échange de couleur, de tenue et de pseudo."],
+    ["Tempête de neige", "Pendant une manche, dehors (pas dans les couloirs), tout le monde avance 10 % moins vite, et au bout de 30 secondes dehors sans rentrer, on meurt de froid. Seulement sur les cartes avec un extérieur (Polus, Airship...)."],
   ];
   const COMMANDS = [
     ["/info nom-du-rôle", "L'explication d'un rôle ou d'un modificateur, en privé (ex. /info bouffon). /info seul : la liste des rôles activés."],
@@ -957,6 +967,8 @@
     ["/taches", "Mort : tes tâches se valident pour aider ton équipe."],
     ["/resume", "Au lobby : le résumé de la dernière partie."],
     ["/prereglage", "Le préréglage Ranked de la prochaine partie (A, B ou C) et ses rôles."],
+    ["/cmd impo message", "Chat secret des imposteurs (avec l'infecté du Virus et l'Espion, qui ne voit pas qui parle). Personne d'autre ne le voit. Avec BetterVanilla : /w NomDuHost impo message."],
+    ["/cmd couple message", "Chat secret du couple et de son Cupidon. Avec BetterVanilla : /w NomDuHost couple message."],
     ["!ranked (host)", "Le host active ou coupe les parties classées. Activées : SusMod applique le préréglage tiré au sort et l'annonce dans le chat."],
   ];
   const roleCards = (list, color) => `<div class="guide-roles">${list.map(([n, t]) => `<div class="role" style="--c:${color}"><b>${esc(n)}</b><p>${esc(t)}</p></div>`).join("")}</div>`;
@@ -978,13 +990,18 @@
     "Voyante": [["Visions par partie (une par réunion)", "2", "de 1 à 5"],
       ["Tâches par vision (la 1re après ce nombre de tâches faites, la 2e après le double)", "4", "de 0 à 10 (0 = tout de suite)"],
       ["Chance d'être bavarde (tirée à chaque partie)", "0 %", "de 0 à 100 %"]],
-    "Petite fille": [],
-    "Survivant": [["Temps immobile pour enfiler un gilet", "3 s", "de 1 à 10 s"], ["Durée d'un gilet", "10 s", "de 3 à 30 s"], ["Gilets par partie", "2", "de 1 à 5"]],
-    "Parieur": [["Bons votes pour gagner son pari", "3", "de 1 à 6"]],
-    "Avocat": [["Son client est un imposteur", "oui", OUI_NON + " (non : n'importe quel autre joueur)"]],
-    "Task-man": [["Tâches en plus de celles des coéquipiers", "3", "de 1 à 10"]],
+    "Montagnard": [["Pièges", "2", "de 1 à 5"], ["Immobilisé pendant", "5 s", "de 2 à 15 s"], ["Taille du piège", "0,6", "de 0,3 à 1,5"]],
+    "Kamikaze": [["Rayon de l'explosion", "2", "de 0,5 à 5 (kill courte 1, moyenne 1,8, longue 2,5)"]],
+    "Mentaliste": [["Comparaisons par partie", "une par réunion", "de 1 à 10, ou sans limite"]],
+    "Mécanicien": [["Vitesse pendant un sabotage", "+25 %", "de 0 à 50 %"], ["Coms réparées en s'y mettant", "oui", OUI_NON], ["Réacteur réparé d'une main", "oui", OUI_NON]],
+    "Petite fille": [["Lit les chats secrets (sans pseudos)", "oui", OUI_NON], ["Vote sur un joueur = voit son vote", "oui", OUI_NON], ["Vitesse quand les lumières sont coupées", "+15 %", "de 0 à 50 %"]],
+    "Survivant": [["Gilet avec le bouton vent (Ingénieur)", "oui", OUI_NON], ["Durée d'un gilet", "10 s", "de 3 à 30 s"], ["Gilets au départ", "1", "de 0 à 5"], ["+1 gilet à la moitié / à la fin des tâches", "oui / oui", OUI_NON]],
+    "Collectionneur": [["Votes reçus pour gagner (toute la partie)", "6", "de 1 à 20"]],
+    "Parieur": [["Bons votes pour gagner son pari", "3", "de 1 à 6"], ["Tâches (vote en plus à la moitié et à la fin)", "8", "de 0 à 15"]],
+    "Avocat": [["Tâches (protection quand toutes faites)", "5", "de 0 à 15"], ["Protections par partie", "1", "de 0 à 5"]],
+    "Task-man": [["Tâches en plus de celles des coéquipiers", "3", "de 1 à 10"], ["Dont tâches longues", "1", "de 0 à 3"]],
     "Joueur de flûte": [["Flûte en restant immobile près d'un joueur", "oui", OUI_NON], ["Temps immobile à côté du joueur", "3 s", "de 1 à 10 s"],
-      ["Charmer tout le groupe autour de lui", "non", OUI_NON + " (non : seulement le plus proche)"], ["Délai entre deux flûtes", "15 s", "de 5 à 120 s"],
+      ["Charmer tout le groupe autour de lui", "non", OUI_NON + " (non : seulement le plus proche)"], ["Délai entre deux flûtes", "13 s", "de 5 à 120 s"],
       ["Flûte avec son vote (et auto-charme : vote sur lui affiché, pas compté)", "oui", OUI_NON], ["Liste des charmés annoncée à partir de", "50 % de charmés", "de 0 à 100 %"]],
     "Bouffon": [["Devient coéquipier quand il reste", "4 joueurs", "de 0 à 10 (0 = jamais)"], ["Tâches reçues quand il devient coéquipier", "0", "de 0 à 5"],
       ["Gagne quand même s'il est éjecté par le Juge", "non", OUI_NON],
@@ -994,17 +1011,19 @@
       ["Temps immobile pour choisir un amoureux", "3 s", "de 1 à 10 s"], ["Bouclier (voter pour un amoureux)", "oui", OUI_NON], ["Boucliers par partie", "1", "de 1 à 3"],
       ["Chance que le bouclier marche", "50 %", "de 10 à 100 %"], ["Tâches reçues quand Cupidon devient coéquipier", "0", "de 0 à 5"],
       ["Amoureux éjecté : l'autre meurt sans laisser de corps", "oui", OUI_NON + " (non : son corps apparaît à la table de réunion)"]],
-    "Tango": [["Temps de danse pour gagner (au total)", "1 min 30", "de 30 s à 5 min"]],
+    "Vautour": [["Corps à manger pour gagner", "3", "de 1 à 8"], ["Alerte de mort après", "5 s", "de 0 à 30 s"]],
+    "Traqueur": [["Traques par partie", "2", "de 0 à 10 (0 = sans limite)"]],
+    "Tango": [["Temps de danse pour gagner (au total)", "1 min 30", "de 30 s à 5 min"], ["Portée de danse", "2", "de 1 à 6 (kill courte 1, moyenne 1,8, longue 2,5)"], ["Bonus de vitesse quand il va vers un imposteur", "5 %", "de 0 à 30 %"]],
     "Martyr": [["Doit être tué avant la réunion n°", "2", "de 1 à 5"]],
     "Virus": [["Coéquipiers vivants minimum pour infecter", "6", "de 1 à 15"], ["Annoncer l'infection à tous (sans le nom)", "oui", OUI_NON]],
     "Déménageur": [["Corps déménagés par partie", "1", "de 1 à 3"]],
     "Serial killer": [["Cooldown de kill au départ", "26 s", "de 5 à 90 s"], ["Baisse à chaque kill", "3 s", "de 1 à 15 s"],
       ["Nombre de baisses maximum", "4 (donc 14 s au minimum)", "de 1 à 10"]],
-    "Blackout": [["Lumières impossibles à réparer pendant", "5 s", "de 0 à 30 s"],
+    "Blackout": [["Lumières impossibles à réparer pendant", "5 s", "de 0 à 30 s"], ["Vitesse pendant un sabotage", "+10 %", "de 0 à 50 %"],
       ["Coms : son cooldown de kill repart", "oui", OUI_NON], ["Cooldown juste après ses coms", "0 s (il peut tuer tout de suite)", "de 0 à 30 s"],
       ["Réacteur : les lumières baissent petit à petit", "oui", OUI_NON]],
     "Vampire": [["Mort de la victime après la morsure", "10 s", "de 3 à 30 s"]],
-    "Grimeur": [["Corps impossible à signaler pendant", "10 s", "de 0 à 30 s"],
+    "Grimeur": [["Corps impossible à signaler pendant", "10 s", "de 0 à 30 s"], ["Grimer un joueur par vote", "oui, une fois par partie", "de 0 à 5 fois"], ["Durée du grimage", "jusqu'à la fin de la réunion suivante", "jusqu'à 3 réunions"],
       ["Son allié passe aussi pour un coéquipier (Voyante, Montreur d'ours)", "50 %", "de 0 à 100 % (tant que le Grimeur est en vie)"],
       ["Kill caché à l'Enquêteur de génie (ni cadavre, ni suspects)", "50 %", "de 0 à 100 %"]],
     "Pingouin": [["Temps maximum de transport", "10 s", "de 5 à 30 s"],
@@ -1092,7 +1111,7 @@
   }
 
   // Patch notes (17/12) : la plus recente en haut. A completer a chaque version du mod ou du site.
-  const MOD_VERSION = "0.5";
+  const MOD_VERSION = "0.7";
   // Vide pour l'instant (choix du joueur, 17/12). Format d'une entree, la plus recente en haut :
   // { d: "17/12/2026", v: "2.0.6", k: "mod" (ou "site"), t: "Titre", items: ["Changement 1", "Changement 2"] }
   // Patch notes : ecrits et publies depuis l'espace admin (table patch_notes), recus avec /donnees (20/12/2026).
