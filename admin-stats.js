@@ -36,9 +36,18 @@
     killsBloques: "Kills bloqués (gilet)", gilets: "Gilets utilisés", points: "Points du pari", infections: "Infections",
     tirs: "Tirs", tirsBons: "Tirs sur un méchant", piegesPoses: "Pièges posés", piegesDeclenches: "Pièges déclenchés",
     corpsManges: "Corps mangés", manges: "Corps mangés (fin)",
+    // SusMod 0.7.3 : compteurs pour tous les rôles
+    votesJumeau: "Votes contre son jumeau (annulés)", reveles: "Jumeaux révélés (tâches finies)", genie: "Devenu Enquêteur de génie",
+    cadavresAppris: "Cadavres appris (génie)", suspectsDonnes: "Listes de suspects reçues", voteDouble: "Vote double débloqué",
+    votesDoubles: "Votes comptés double", visions: "Visions", visionsRefusees: "Visions refusées (pas assez de tâches)",
+    croisements: "Imposteurs croisés", devenuCoequipier: "Devenu coéquipier", espionnages: "Votes espionnés",
+    votesEnPlus: "Votes en plus utilisés", traques: "Joueurs traqués", pouvoirsBloques: "Pouvoirs imposteurs bloqués",
+    tachesEnPlus: "Tâches en plus reçues",
   };
   // Compteurs qui sont une valeur de fin de partie (SetObj) : pas de « parties où utilisé » qui ait du sens pour eux.
-  const OBJ_FIN = new Set(["charmes", "aCharmer", "votesRecus", "manges", "danse", "points"]);
+  const OBJ_FIN = new Set(["charmes", "aCharmer", "votesRecus", "manges", "danse", "points", "tachesEnPlus"]);
+  // Compteurs "oui / non" (0 ou 1 par partie) : affichés en % de parties.
+  const OBJ_OUI = new Set(["reveles", "genie", "voteDouble", "devenuCoequipier"]);
   // Compteurs d'un modificateur ou d'un événement (pas du rôle) : pas dans les cartes « Capacités des rôles ».
   const OBJ_PAS_ROLE = new Set(["cadeaux", "mortsDeFroid"]);
   // Ratios calculés à partir de deux compteurs (affichés dans « Capacités des rôles »).
@@ -50,6 +59,7 @@
     { a: "sauvetages", b: ["boucliers"], t: "Boucliers qui ont sauvé" },
     { a: "piegesDeclenches", b: ["piegesPoses"], t: "Pièges déclenchés" },
     { a: "killsBloques", b: ["gilets"], t: "Gilets qui ont bloqué un kill" },
+    { a: "visions", b: ["visions", "visionsRefusees"], t: "Visions réussies (sur les essais)" },
   ];
   const V_OBJ = 3;
   const MIN_N = 10; // en dessous : trop peu de parties, ligne grisée
@@ -449,6 +459,7 @@
       const lignes = [];
       for (const k of cles(s).sort((a, b) => (OBJ[a] || a).localeCompare(OBJ[b] || b, "fr"))) {
         if (k === "charmes" || k === "aCharmer") continue;
+        if (OBJ_OUI.has(k)) { lignes.push([esc(OBJ[k] || k), `<b>${fPct(pct(s.objUse[k] || 0, s.objN))}</b> des parties`, "", fNum(s.obj[k])]); continue; }
         lignes.push([esc(OBJ[k] || k), fNum(s.obj[k] / s.objN), OBJ_FIN.has(k) ? "–" : fPct(pct(s.objUse[k] || 0, s.objN)), fNum(s.obj[k])]);
       }
       for (const r of RATIOS) {
@@ -466,7 +477,7 @@
         <button class="linkbtn small" data-role="${esc(s.nom)}">Tout le détail du rôle →</button></div>`;
     }).join("");
     return `<div class="st-meca-grid">${cartes}</div>
-      ${sans.length ? `<p class="muted small" style="margin-top:14px">Pas encore de compteur de capacité enregistré par SusMod pour : ${sans.map(s => esc(s.nom)).join(", ")}.</p>` : ""}`;
+      ${sans.length ? `<p class="muted small" style="margin-top:14px">Pas encore de capacité enregistrée (compteurs pour tous les rôles depuis SusMod 0.7.3) pour :${sans.map(s => esc(s.nom)).join(", ")}.</p>` : ""}`;
   }
 
   /** Imposteurs : chiffres globaux, tableau par rôle d'imposteur, puis par type de sabotage. */
