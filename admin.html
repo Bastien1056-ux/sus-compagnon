@@ -11,7 +11,7 @@
 <link rel="preload" href="polices/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/sora-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="polices/polices.css?v=82771903cb">
-<link rel="stylesheet" href="style.css?v=ceb9786b9f">
+<link rel="stylesheet" href="style.css?v=552812df39">
 <style>
   [hidden] { display: none !important; }
   .login { max-width: 440px; margin: 60px auto; }
@@ -56,6 +56,11 @@
   .st-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .st-detail-head h3 { margin: 0; font-size: 17px; }
   .st-detail .card h2 { font-size: 14px; }
+  .st-meca-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-top: 4px; }
+  .st-meca h2 { font-size: 15px; }
+  .st-meca.st-peu { opacity: .6; }
+  .st-meca .linkbtn { margin-top: 8px; }
+  @media (max-width: 420px) { .st-meca-grid { grid-template-columns: 1fr; } }
   .state.now { color: var(--good); } .state.next { color: var(--gold2); } .state.past { color: var(--faint); } .state.draft { color: var(--gold2); }
 </style>
 </head>
@@ -74,6 +79,8 @@
     <button data-tab="stats">Stats des rôles</button>
     <button data-tab="prereglage">Rotation Ranked</button>
     <button data-tab="sondage">Sondage</button>
+    <button data-tab="titres">Titres</button>
+    <button data-tab="points">Points bonus</button>
     <button data-tab="hosts">Hosts</button>
     <button data-tab="admins">Admins</button>
     <button data-tab="saisons">Saisons</button>
@@ -95,8 +102,8 @@
 </main>
 <footer><div class="wrap">Espace réservé à l'admin de Sus Compagnon.</div></footer>
 <script src="config.js?v=acf9bea94b"></script>
-<script src="ranked.js?v=1cee2f9f97"></script>
-<script src="admin-stats.js?v=212ba4c831"></script>
-<script src="admin.js?v=d10226a9c0"></script>
+<script src="ranked.js?v=67996991f3"></script>
+<script src="admin-stats.js?v=e19871c149"></script>
+<script src="admin.js?v=6372626873"></script>
 </body>
 </html>

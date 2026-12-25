@@ -496,7 +496,7 @@
       </div>`;
     showSheet(`
       <header><span class="dot big" style="background:${esc(p.fav.hex)}"></span>
-        <div><h1 style="font-size:22px">${esc(p.name)}</h1>
+        <div><h1 style="font-size:22px">${esc(p.name)}${titreJ(p.uid)}</h1>
         <div class="sub">Couleur préférée : ${esc(p.fav.name)} (${pl(p.fav.n, "partie", "parties")})${otherNames.length ? " · aussi appelé " + otherNames.map(esc).join(", ") : ""}</div></div>
         <span style="margin-left:auto;display:flex;gap:8px">${hasRanked ? `<button class="linkbtn" id="toRanked">Fiche ranked</button>` : ""}<button class="close" id="close" style="margin-left:0">Fermer</button></span></header>
       ${viewSeg("stab", SHEET_TABS, sheetTab)}
@@ -599,14 +599,14 @@
     };
     const pod = (p, i) => !p ? "<div></div>" : `<article class="pod ${i === 0 ? "first" : ""}" style="--rc:${p.rank.color}" data-uid="${esc(p.uid)}">
         <div class="pod-top"><span class="place">#${i + 1}</span>${SusRangs.icone(p.rank.name, i === 0 ? 76 : 62)}</div>
-        <div class="pod-player">${avatar(p.name, p.hex, "lg")}<div style="min-width:0"><div class="pod-name">${esc(p.name)}</div><div class="pod-rank">${esc(p.rank.name)}</div></div></div>
+        <div class="pod-player">${avatar(p.name, p.hex, "lg")}<div style="min-width:0"><div class="pod-name">${esc(p.name)}</div>${TITRES[p.uid] ? `<div>${titreJ(p.uid).replace('class="titre-j"', 'class="titre-j" style="margin:2px 0 0"')}</div>` : ""}<div class="pod-rank">${esc(p.rank.name)}</div></div></div>
         <div class="pod-pts">${p.pts}<small>pts</small></div>
         <div class="pod-foot"><span>${pl(p.games, "partie", "parties")} · ${wrHtml(p)}</span>${formHtml(formOf(p.uid))}</div></article>`;
     const row = (p, i) => {
       const pr = progress(p);
       return `<tr class="click" data-uid="${esc(p.uid)}">
         <td class="pos">${i + 1}</td>
-        <td class="left"><span class="who">${avatar(p.name, p.hex, "sm")}${esc(p.name)}</span></td>
+        <td class="left"><span class="who">${avatar(p.name, p.hex, "sm")}${esc(p.name)}${titreJ(p.uid)}</span></td>
         <td class="left">${badge(p.rank)}</td>
         <td class="left"><div class="ptsbar"><b>${p.pts}</b><div class="bar"><i style="width:${Math.round(pr.prog * 100)}%;background:${p.rank.color}"></i></div><span>${pr.txt}</span></div></td>
         <td>${p.games}</td><td>${wrHtml(p)}</td><td>${formHtml(formOf(p.uid))}</td>
@@ -629,7 +629,7 @@
            <tbody>${placed.map(row).join("")}</tbody></table></div>`
         : `<div class="empty">Personne n'est encore classé cette saison : il faut ${PLACEMENT} parties classées. Le host active ou coupe les parties classées dans la tablette du mod (F8 → Partie).</div>`)
       + (unplaced.length ? `<h3>En placement (moins de ${PLACEMENT} parties)</h3><div class="card">${unplaced.map(p =>
-          `<div class="row click" data-uid="${esc(p.uid)}"><span class="who">${avatar(p.name, p.hex, "sm")}${esc(p.name)}</span><span class="muted">${p.games}/${PLACEMENT} parties · ${p.pts} pts</span></div>`).join("")}</div>` : "")
+          `<div class="row click" data-uid="${esc(p.uid)}"><span class="who">${avatar(p.name, p.hex, "sm")}${esc(p.name)}${titreJ(p.uid)}</span><span class="muted">${p.games}/${PLACEMENT} parties · ${p.pts} pts</span></div>`).join("")}</div>` : "")
       + `<h3>Champions des saisons passées</h3><div class="card">${champions.length ? champions.map(c => `<div class="row click" data-uid="${esc(c.top.uid)}"><span class="who"><span class="rk rk1" style="margin:0">1</span>${avatar(c.top.name, c.top.hex, "sm")}${esc(c.top.name)}</span>
             <span>${badge(c.top.rank)} <span class="muted">· ${esc(seasonName(c.k))} · ${c.top.pts} pts</span></span></div>`).join("")
           : `<div class="muted">Pas encore de saison terminée : le premier champion sera connu à la fin de la saison.</div>`}</div>`;
@@ -698,7 +698,7 @@
       : raw.lossStreak > 0 ? `<span class="loss">${pl(raw.lossStreak, "défaite", "défaites")}</span>` : "–";
     showSheet(`
       <header><span class="dot big" style="background:${esc(hex)}"></span>
-        <div><h1 style="font-size:22px">${esc(name)} ${status}</h1>
+        <div><h1 style="font-size:22px">${esc(name)}${titreJ(uid)} ${status}</h1>
         <div class="sub">Fiche ranked · ${esc(seasonName(key))}${sp && next ? ` · encore ${next.min - sp.pts} pts pour ${esc(next.name)}` : sp ? (sp.rank.ladder ? " · rang maximum" : ` · top ${SusRanked.LEGEND_TOP} pour Sus Légende`) : ""}</div></div>
         <span style="margin-left:auto;display:flex;gap:8px">${general ? `<button class="linkbtn" id="toPlayer">Fiche complète</button>` : ""}<button class="close" id="close" style="margin-left:0">Fermer</button></span></header>
       ${rp ? `<div class="tiles" style="margin-top:16px">
@@ -1078,6 +1078,9 @@
   }
   // Rotation Ranked (21/12/2026) : prereglages de la saison, tires au sort pour chaque partie classee (donnees /donnees)
   let ROTATION = [];
+  // Titres de lobby (25/12/2026) : uid -> titre EQUIPE des joueurs lies (public). Affiche a cote du pseudo.
+  let TITRES = {};
+  const titreJ = uid => TITRES[uid] ? `<span class="titre-j">${esc(TITRES[uid])}</span>` : "";
   const jolieSection = s => s.replace(/^Role/, "").replace(/^Mod(?=[A-Z])/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
   function rotationHtml() {
     if (!ROTATION.length) return "";
@@ -1344,11 +1347,61 @@
       </div>`;
   }
 
+  // ---------------------------------------------------------------- inventaire (titres et couleurs de lobby, 25/12/2026)
+  // Titre choisi parmi l'inventaire (pas de texte libre) + couleur du pseudo = rang de la saison passee (se gagne en jouant).
+  // Les deux s'affichent dans les lobbys SusMod, avant le lancement de la partie ; le titre equipe est aussi public sur le site.
+  const ORIGINES_TITRE = { beta: "Bêta", admin: "Donné par l'admin", saison: "Récompense de saison", evenement: "Événement" };
+  function apercuLobby(nom, titre, couleur) {
+    return `<div class="inv-apercu" aria-label="Aperçu dans le lobby">
+        <div class="inv-apercu-lbl">Dans le lobby</div>
+        <div class="inv-apercu-ligne">${titre ? `<span class="inv-apercu-titre">${esc(titre)}</span> ` : ""}<span class="inv-apercu-nom" style="${couleur ? `color:${esc(couleur.hex)}` : ""}">${esc(nom)}</span></div>
+      </div>`;
+  }
+  async function chargerInventaire(j) {
+    const box = document.getElementById("inv");
+    if (!box) return;
+    let d;
+    try { d = await APP.inventaire(); }
+    catch (e) { box.innerHTML = `<h3>Inventaire</h3><p class="muted">${esc(e.message)}</p>`; return; }
+    if (!document.body.contains(box)) return; // panneau ferme entre-temps
+    const p = S && S.byUid.get(j.uid);
+    const nom = p ? p.name : (j.nom || "Joueur");
+    const actuel = d.titres.find(t => t.id === d.equipe);
+    const rang = d.couleur && SusRanked.RANKS.find(r => r.name === d.couleur.rang);
+    const couleurTxt = d.couleur && rang
+      ? `${badge(rang)} <span class="muted">${esc(d.couleur.nomSaison)}</span>`
+      : `<span class="muted">${d.saisonPassee ? "Pas classé la saison passée : pseudo sans couleur." : "Pendant la bêta, pas de couleur. À la saison 1, ton pseudo prendra la couleur de ton rang de la bêta."}</span>`;
+    const cartes = d.titres.map(t => `<div class="inv-carte${t.id === d.equipe ? " on" : ""}">
+        <div class="inv-carte-txt"><div class="inv-carte-nom">${esc(t.nom)}</div>
+          ${t.description ? `<div class="inv-carte-desc">${esc(t.description)}</div>` : ""}
+          <div class="inv-carte-meta">${esc(ORIGINES_TITRE[t.origine] || "")} · obtenu le ${esc(new Date(t.obtenu_le).toLocaleDateString("fr-FR"))}</div></div>
+        ${t.id === d.equipe ? `<span class="inv-equipe">Équipé</span>` : `<button class="btn btn-gold inv-btn" data-titre="${esc(t.id)}">Équiper</button>`}
+      </div>`).join("");
+    const betaInfo = !d.titres.some(t => t.id === "beta-testeur") && !d.saisonPassee && d.beta
+      ? `<p class="muted inv-note">Bêta testeur : ${d.beta.parties} / ${d.beta.minimum} parties jouées pendant la bêta.</p>` : "";
+    box.innerHTML = `<h3>Inventaire</h3>
+      ${apercuLobby(nom, actuel && actuel.nom, d.couleur)}
+      <p class="muted inv-note">Visible par tous les joueurs dans les lobbys SusMod, avant le lancement de la partie. Ton titre équipé s'affiche aussi sur le site.</p>
+      <div class="inv-ligne"><span class="inv-lbl">Couleur du pseudo</span><span class="inv-val">${couleurTxt}</span></div>
+      <div class="inv-lbl" style="margin-top:14px">Mes titres</div>
+      ${d.titres.length ? `<div class="inv-cartes">${cartes}</div>
+        ${d.equipe ? `<button class="btn btn-ghost inv-btn" data-titre="" style="margin-top:10px">N'afficher aucun titre</button>` : ""}`
+        : `<p class="muted">Aucun titre pour le moment. Joue en Ranked et participe aux événements pour en débloquer.</p>`}
+      ${betaInfo}`;
+    box.querySelectorAll(".inv-btn").forEach(b => b.addEventListener("click", async () => {
+      box.querySelectorAll(".inv-btn").forEach(x => { x.disabled = true; });
+      try { await APP.equiper(b.dataset.titre || null); authMsg(b.dataset.titre ? "Titre équipé. Il apparaîtra au prochain lobby." : "Aucun titre affiché.", true); }
+      catch (e) { authMsg(e.message); }
+      chargerInventaire(j);
+    }));
+  }
+
   function openMonJoueur() {
     const j = APP && APP.joueur();
     if (!j) { openLier(); return; }
     showSheet(`${sheetHead("Mon joueur")}
       <section class="acc-sec" style="border-top:0;margin-top:6px;padding-top:6px">${blocJoueur(j)}</section>
+      <section class="acc-sec" id="inv"><h3>Inventaire</h3><p class="muted">Chargement…</p></section>
       <p class="auth-msg" id="auth-msg" role="status"></p>
       <section class="acc-sec acc-bas">
         <button class="btn btn-ghost" id="acc-delier">Délier cet appareil</button>
@@ -1358,6 +1411,7 @@
     const on = (sel, f) => { const el = document.getElementById(sel); if (el) el.addEventListener("click", f); };
     on("acc-profil", () => openPlayer(j.uid));
     on("acc-rang", () => openRanked(j.uid));
+    chargerInventaire(j);
     on("acc-delier", async () => {
       if (!confirm("Délier cet appareil ? Tu pourras le relier avec un nouveau code (/cmd lier en jeu).")) return;
       await APP.delier(); majBouton(); closeModal();
@@ -1386,7 +1440,7 @@
     const r = gsResults(), q = gs.value.trim();
     gsSel = Math.min(gsSel, Math.max(0, r.length - 1));
     gsList.innerHTML = r.length
-      ? r.map((p, i) => `<button data-uid="${esc(p.uid)}" class="${i === gsSel ? "sel" : ""}" role="option">${avatar(p.name, p.fav.hex, "sm")}<span>${esc(p.name)}</span><small>${pl(p.games, "partie", "parties")}</small></button>`).join("")
+      ? r.map((p, i) => `<button data-uid="${esc(p.uid)}" class="${i === gsSel ? "sel" : ""}" role="option">${avatar(p.name, p.fav.hex, "sm")}<span>${esc(p.name)}${titreJ(p.uid)}</span><small>${pl(p.games, "partie", "parties")}</small></button>`).join("")
       : q ? `<div class="gs-empty">Aucun joueur ne s'appelle « ${esc(q)} ».</div>` : "";
     gsList.classList.toggle("open", !!q);
   }
@@ -1431,7 +1485,9 @@
       .then(r => { if (!r.ok) throw new Error("le serveur a répondu " + r.status); return r.json(); })
       .then(d => {
         SusRanked.setSeasons(d.saisons); // saisons a dates libres (avant tout calcul Ranked)
+        if (SusRanked.setAdjustments) SusRanked.setAdjustments(d.ajustements); // 25/12/2026 : points bonus de l'admin
         setPatchNotes(d.patchNotes);
+        TITRES = d.titres && typeof d.titres === "object" ? d.titres : {};
         ROTATION = Array.isArray(d.rotation) ? d.rotation.filter(p => p && /^[ABC]$/.test(p.lettre)) : [];
         const pill = document.getElementById("season-pill");
         if (pill) pill.textContent = seasonTag(currentSeason());

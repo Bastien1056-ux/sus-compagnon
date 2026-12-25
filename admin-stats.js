@@ -26,9 +26,31 @@
   // Compteurs d'objectifs écrits par le mod (GameRecorder.Count / SetObj), enregistrés depuis le format v3 des parties.
   const OBJ = {
     sabotages: "Sabotages lancés", morsures: "Morsures", enlevements: "Enlèvements", danse: "Secondes de danse",
-    comsCooldown: "Recharges grâce aux coms", flutesProche: "Charmes de près", flutesVote: "Charmes par vote",
-    autoCharme: "Auto-charmes (bluff)", charmes: "Charmés à la fin", aCharmer: "Joueurs à charmer",
+    comsCooldown: "Recharges grâce aux coms", flutesProche: "Flûtes données de près", flutesVote: "Flûtes données par vote",
+    autoCharme: "Auto-flûtes (bluff)", charmes: "Charmés à la fin", aCharmer: "Joueurs à charmer",
+    // 25/12/2026 : tous les compteurs écrits par SusMod (GameRecorder.Count / SetObj)
+    mortsDeFroid: "Morts de froid (Tempête)", boucliers: "Boucliers posés", sauvetages: "Sauvetages au vote",
+    deplacements: "Corps déplacés", grimagesVote: "Grimages au vote", allieGrime: "Alliés grimés", killsGrimes: "Kills faits grimé",
+    signalementsBloques: "Signalements bloqués", explosions: "Explosions", reparations: "Réparations d'un coup",
+    comparaisons: "Comparaisons", cadeaux: "Cadeaux donnés", votesRecus: "Votes reçus (fin)", protections: "Protections",
+    killsBloques: "Kills bloqués (gilet)", gilets: "Gilets utilisés", points: "Points du pari", infections: "Infections",
+    tirs: "Tirs", tirsBons: "Tirs sur un méchant", piegesPoses: "Pièges posés", piegesDeclenches: "Pièges déclenchés",
+    corpsManges: "Corps mangés", manges: "Corps mangés (fin)",
   };
+  // Compteurs qui sont une valeur de fin de partie (SetObj) : pas de « parties où utilisé » qui ait du sens pour eux.
+  const OBJ_FIN = new Set(["charmes", "aCharmer", "votesRecus", "manges", "danse", "points"]);
+  // Compteurs d'un modificateur ou d'un événement (pas du rôle) : pas dans les cartes « Capacités des rôles ».
+  const OBJ_PAS_ROLE = new Set(["cadeaux", "mortsDeFroid"]);
+  // Ratios calculés à partir de deux compteurs (affichés dans « Capacités des rôles »).
+  const RATIOS = [
+    { a: "flutesVote", b: ["flutesVote", "flutesProche"], t: "Part des flûtes données par vote" },
+    { a: "charmes", b: ["aCharmer"], t: "Joueurs charmés en fin de partie" },
+    { a: "tirsBons", b: ["tirs"], t: "Tirs réussis" },
+    { a: "killsGrimes", b: ["*kills"], t: "Part de ses kills faits grimé" },
+    { a: "sauvetages", b: ["boucliers"], t: "Boucliers qui ont sauvé" },
+    { a: "piegesDeclenches", b: ["piegesPoses"], t: "Pièges déclenchés" },
+    { a: "killsBloques", b: ["gilets"], t: "Gilets qui ont bloqué un kill" },
+  ];
   const V_OBJ = 3;
   const MIN_N = 10; // en dessous : trop peu de parties, ligne grisée
   // Fins de partie des toutes premières versions du mod (nom anglais du jeu).
@@ -45,12 +67,25 @@
   const tailleOk = (g, t) => { const n = g.joueurs.length; return !t || (t === "ranked" ? n >= 10 && n <= 12 : t === "petit" ? n < 10 : n > 12); };
   const tranche = n => n < 10 ? "Moins de 10" : n > 12 ? "Plus de 12" : n + " joueurs";
   const TYPES = { toutes: "Classées et amicales", classees: "Classées seulement", amicales: "Amicales seulement" };
-  const VUES = { roles: "Rôles", modifs: "Modificateurs", statuts: "Statuts" };
+  const VUES = { roles: "Rôles", mecaniques: "Capacités des rôles", imposteurs: "Imposteurs & sabotages", modifs: "Modificateurs", statuts: "Statuts", versions: "Par patch", parties: "Parties" };
+  const VUES_ROLES = new Set(["roles", "modifs", "statuts"]);
+  // Version SusMod de la partie ("?" = AideFantomes, avant SusMod 0.5) et comparaison de versions "0.7.1".
+  const version = g => g.susmod || "?";
+  const nomVersion = v => v === "?" ? "Avant SusMod 0.5" : "SusMod " + v;
+  const cmpVersion = (a, b) => {
+    if (a === b) return 0; if (a === "?") return -1; if (b === "?") return 1;
+    const x = a.split(/[.-]/).map(n => parseInt(n, 10) || 0), y = b.split(/[.-]/).map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+    return 0;
+  };
+  /** Filtre de patch : "" (tous), "v:0.7.1" (cette version), "min:0.7.0" (cette version et les suivantes). */
+  const versionOk = (g, fv) => !fv || (fv.startsWith("v:") ? version(g) === fv.slice(2) : version(g) !== "?" && cmpVersion(version(g), fv.slice(4)) >= 0);
   /** Lundi (jour "AAAA-MM-JJ") de la semaine d'un jour. */
   const semaine = jour => R.shiftDay(jour, -((new Date(jour + "T12:00:00Z").getUTCDay() + 6) % 7));
 
   let cache = null; // { d, parties, points, jour, at }
-  const f = { periode: "tout", type: "toutes", carte: "", taille: "", prereglage: "", comparer: false, vue: "roles", tri: "n", asc: false, detail: null };
+  const f = { periode: "tout", type: "toutes", carte: "", taille: "", prereglage: "", version: "", comparer: false, vue: "roles", tri: "n", asc: false, detail: null,
+    tris: { versions: { k: "ver", asc: false }, parties: { k: "date", asc: false }, imp: { k: "n", asc: false }, sab: { k: "n", asc: false } } };
 
   async function charger(force) {
     if (cache && !force) return cache;
@@ -59,6 +94,7 @@
     if (!r.ok) throw new Error("le serveur a répondu " + r.status);
     const d = await r.json();
     R.setSeasons(d.saisons);
+    if (R.setAdjustments) R.setAdjustments(d.ajustements);
     const parties = R.prepare(d.parties || []);
     const points = R.computeAll(parties).results; // "idPartie|uid" -> points de la partie (classées seulement)
     const jour = new Map(parties.map(g => [g.id, R.parisDay(new Date(g.date))]));
@@ -91,7 +127,8 @@
     const b = bornes(f.periode);
     const base = c.parties.filter(g => (f.type === "toutes" || (f.type === "classees") === (g.ranked === true))
       && (!f.carte || g.carte === f.carte) && tailleOk(g, f.taille)
-      && (!f.prereglage || (g.prereglage && g.prereglage.lettre) === f.prereglage)); // 21/12/2026 : rotation Ranked
+      && (!f.prereglage || (g.prereglage && g.prereglage.lettre) === f.prereglage) // 21/12/2026 : rotation Ranked
+      && versionOk(g, f.version)); // 25/12/2026 : patch (version SusMod du host)
     const dans = g => b.cle ? R.seasonKey(g.date) === b.cle : !b.debut || c.jour.get(g.id) >= b.debut;
     return { parties: base.filter(dans), avant: f.comparer && b.debut ? base.filter(g => c.jour.get(g.id) < b.debut) : null };
   }
@@ -100,7 +137,8 @@
   function nouveau(nom) {
     return { nom, n: 0, parties: 0, derniere: null, w: 0, kills: 0, vivants: 0, presents: 0, deco: 0, tues: 0, ejectes: 0, t1: 0,
       tFaites: 0, tTotal: 0, vJoueurs: 0, vBons: 0, vPasser: 0, v2: 0, sig: 0, urg: 0, pts: 0, ptsN: 0, jE: 0, jR: 0,
-      obj: {}, objN: 0, camps: {}, cartes: {}, tailles: {}, causes: {}, semaines: {}, joueurs: new Map() };
+      obj: {}, objUse: {}, objN: 0, sabVus: 0, sabRep: 0, finSum: 0, finN: 0, killsV3: 0,
+      camps: {}, cartes: {}, tailles: {}, causes: {}, semaines: {}, joueurs: new Map() };
   }
   const compte = (o, k, gagne) => { const x = o[k] || (o[k] = { n: 0, w: 0 }); x.n++; if (gagne) x.w++; };
   function ajouter(s, j, g, gp, jour) {
@@ -120,7 +158,12 @@
     if ((g.v || 1) >= 2) { s.v2++; s.sig += j.signalements || 0; s.urg += j.urgences || 0; }
     if (gp) { s.pts += gp.total; s.ptsN++; }
     if (j.juge) { s.jE += j.juge.essais || 0; s.jR += j.juge.reussis || 0; }
-    if ((g.v || 1) >= V_OBJ) { s.objN++; if (j.obj) for (const [k, v] of Object.entries(j.obj)) s.obj[k] = (s.obj[k] || 0) + (v || 0); }
+    if ((g.v || 1) >= V_OBJ) {
+      s.objN++; s.killsV3 += j.kills || 0;
+      if (j.obj) for (const [k, v] of Object.entries(j.obj)) { s.obj[k] = (s.obj[k] || 0) + (v || 0); if (v > 0) s.objUse[k] = (s.objUse[k] || 0) + 1; }
+    }
+    if (j.sabotages) { s.sabVus += j.sabotages.vus || 0; s.sabRep += j.sabotages.repares || 0; }
+    if (j.taches && j.taches.finiesA != null && j.taches.total > 0) { s.finSum += j.taches.finiesA; s.finN++; }
     compte(s.cartes, g.carte || "?", j.gagne);
     compte(s.tailles, tranche(g.joueurs.length), j.gagne);
     compte(s.semaines, semaine(jour), j.gagne);
@@ -130,10 +173,45 @@
   }
   function agreger(parties, c) {
     const roles = new Map(), modifs = new Map(), statuts = new Map();
-    const tot = { parties: parties.length, classees: 0, duree: 0, reunions: 0, joueurs: 0, camp: { crew: 0, imp: 0, solo: 0 }, fins: new Map(), semaines: {} };
+    const tot = { parties: parties.length, classees: 0, duree: 0, reunions: 0, joueurs: 0, camp: { crew: 0, imp: 0, solo: 0 }, fins: new Map(), semaines: {},
+      versions: new Map(), sabTypes: new Map(), sabListe: 0, sabListeN: 0,
+      imp: { joueurs: 0, kills: 0, v3: 0, lances: 0, avecSab: 0, premierKill: 0, premierKillN: 0, killsTour1: 0, finSab: 0, finKill: 0, finVote: 0 } };
     const get = (m, k) => { let s = m.get(k); if (!s) m.set(k, s = nouveau(k)); return s; };
     for (const g of parties) {
       const jour = c.jour.get(g.id);
+      // ---- 25/12/2026 : par patch, sabotages, imposteurs (par partie)
+      const ver = version(g);
+      const vs = tot.versions.get(ver) || { ver, n: 0, classees: 0, debut: jour, fin: jour, duree: 0, reunions: 0, joueurs: 0, crew: 0, imp: 0, solo: 0, kills: 0, sab: 0, sabN: 0, pk: 0, pkN: 0 };
+      tot.versions.set(ver, vs);
+      vs.n++; if (g.ranked === true) vs.classees++;
+      if (jour < vs.debut) vs.debut = jour; if (jour > vs.fin) vs.fin = jour;
+      vs.duree += g.duree || 0; vs.reunions += g.reunions || 0; vs.joueurs += g.joueurs.length;
+      if (vs[g.camp] != null) vs[g.camp]++;
+      const killsPartie = g.joueurs.reduce((n, j) => n + (j.kills || 0), 0);
+      vs.kills += killsPartie;
+      const morts = g.joueurs.filter(j => j.mort && j.mort.cause === "tué" && j.mort.t > 0).map(j => j.mort.t);
+      const pk = morts.length ? Math.min(...morts) : null;
+      if (pk != null) { vs.pk += pk; vs.pkN++; tot.imp.premierKill += pk; tot.imp.premierKillN++; }
+      tot.imp.killsTour1 += g.joueurs.filter(j => j.mort && j.mort.cause === "tué" && j.mort.tour === 1).length;
+      if (Array.isArray(g.sabotagesListe)) {
+        vs.sab += g.sabotagesListe.length; vs.sabN++; tot.sabListe += g.sabotagesListe.length; tot.sabListeN++;
+        const vus = new Set();
+        for (const sb of g.sabotagesListe) {
+          const t = tot.sabTypes.get(sb.type) || { nom: sb.type, n: 0, duree: 0, aides: 0, parties: 0 };
+          tot.sabTypes.set(sb.type, t);
+          t.n++; t.duree += sb.duree || 0; t.aides += sb.aides || 0;
+          if (!vus.has(sb.type)) { vus.add(sb.type); t.parties++; }
+        }
+      }
+      const finTxt = finPartie(g).toLowerCase();
+      if (g.camp === "imp") { if (finTxt.includes("sabotage")) tot.imp.finSab++; else if (finTxt.includes("kill")) tot.imp.finKill++; else if (finTxt.includes("vote")) tot.imp.finVote++; }
+      const imps = g.joueurs.filter(j => j.camp === "Imposteur");
+      tot.imp.joueurs += imps.length; tot.imp.kills += imps.reduce((n, j) => n + (j.kills || 0), 0);
+      if ((g.v || 1) >= V_OBJ && imps.length) {
+        tot.imp.v3++;
+        const l = imps.reduce((n, j) => n + ((j.obj && j.obj.sabotages) || 0), 0);
+        tot.imp.lances += l; if (l > 0) tot.imp.avecSab++;
+      }
       if (g.ranked === true) tot.classees++;
       tot.duree += g.duree || 0; tot.reunions += g.reunions || 0; tot.joueurs += g.joueurs.length;
       if (tot.camp[g.camp] != null) tot.camp[g.camp]++;
@@ -192,6 +270,13 @@
       info: "Votes sur un imposteur (ou un solo) parmi ses votes contre un joueur (pas pour les imposteurs)" },
     { k: "passer", t: "Votes passés", v: s => pct(s.vPasser, s.vJoueurs + s.vPasser), f: fPct },
     { k: "sig", t: "Signal. / partie", v: s => s.v2 ? s.sig / s.v2 : null, f: fNum, info: "Cadavres signalés par partie" },
+    { k: "urg", t: "Urgences / partie", v: s => s.v2 ? s.urg / s.v2 : null, f: fNum, info: "Réunions d'urgence (bouton) lancées par partie" },
+    { k: "sab", t: "Sabot. / partie", v: s => campDe(s) === "Imposteur" && s.objN ? (s.obj.sabotages || 0) / s.objN : null, f: fNum,
+      info: "Sabotages lancés par partie (imposteurs, parties enregistrées depuis la v3)" },
+    { k: "rep", t: "Aide aux sabot.", v: s => campDe(s) === "Imposteur" ? null : pct(s.sabRep, s.sabVus), f: fPct,
+      info: "Part des sabotages vus (vivant) où il a aidé à réparer" },
+    { k: "fin", t: "Tâches finies en", v: s => campDe(s) === "Imposteur" || !s.finN ? null : s.finSum / s.finN, f: fDuree,
+      info: "Temps moyen pour finir toutes ses tâches (quand il les a toutes finies vivant)" },
     { k: "pts", t: "Points Ranked", v: s => s.ptsN ? s.pts / s.ptsN : null, f: fSigne, info: "Points moyens par partie classée" },
     { k: "deco", t: "Quitte", v: s => pct(s.deco, s.n), f: fPct, info: "Parties quittées avant la fin" },
   ];
@@ -205,6 +290,11 @@
     if (!pers.has(f.periode)) f.periode = "tout";
     const cartes = [...new Set(c.parties.map(g => g.carte || "?"))].sort();
     const lettres = [...new Set(c.parties.map(g => g.prereglage && g.prereglage.lettre).filter(Boolean))].sort();
+    const vers = [...new Set(c.parties.map(version))].sort(cmpVersion).reverse();
+    const optVersions = new Map([["", "Tous les patchs"]]);
+    for (const v of vers) optVersions.set("v:" + v, nomVersion(v) + " seulement");
+    for (const v of vers) if (v !== "?" && v !== vers[0]) optVersions.set("min:" + v, "Depuis " + nomVersion(v));
+    if (f.version && !optVersions.has(f.version)) f.version = "";
     const sel = selection(c);
     const A = agreger(sel.parties, c);
     const B = sel.avant ? agreger(sel.avant, c) : null;
@@ -218,6 +308,7 @@
         <select id="st-type" aria-label="Parties">${opt(TYPES, f.type)}</select>
         <select id="st-carte" aria-label="Carte"><option value="">Toutes les cartes</option>${cartes.map(k => `<option ${k === f.carte ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
         <select id="st-taille" aria-label="Taille du lobby">${opt(TAILLES, f.taille)}</select>
+        <select id="st-version" aria-label="Patch (version SusMod)">${opt(optVersions, f.version)}</select>
         ${lettres.length || f.prereglage ? `<select id="st-prereglage" aria-label="Préréglage Ranked"><option value="">Tous les préréglages</option>${lettres.map(k => `<option value="${esc(k)}" ${k === f.prereglage ? "selected" : ""}>Préréglage ${esc(k)}</option>`).join("")}</select>` : ""}
         <label class="switch" title="${peutComparer ? "" : "Choisis d'abord une période (saison, mois, patch ou derniers jours)"}"><input type="checkbox" id="st-comparer" ${f.comparer && peutComparer ? "checked" : ""} ${peutComparer ? "" : "disabled"}>Comparer avec avant${B ? ` (${B.tot.parties} parties)` : ""}</label>
         <span class="hint">Données de ${c.at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · <button class="linkbtn" id="st-recharger">Recharger</button></span>
@@ -235,18 +326,27 @@
         <div class="card"><h2>Fins de partie</h2>${tableFins(t)}</div>
         <div class="card"><h2>Camps gagnants par semaine</h2>${tableSemainesCamps(t)}</div>
       </div>
-      <div class="toolbar st-vue">${seg("st-vue", VUES, f.vue)}<span class="muted small">Clique un en-tête pour trier, une ligne pour le détail. Grisé : moins de ${MIN_N} parties, peu fiable.</span></div>
-      ${tableau(A, B)}
+      <div class="toolbar st-vue">${seg("st-vue", VUES, f.vue)}<span class="muted small">${AIDE_VUE[f.vue] || ""}</span></div>
+      ${VUES_ROLES.has(f.vue) ? tableau(A, B) : f.vue === "mecaniques" ? vueMecaniques(A) : f.vue === "imposteurs" ? vueImposteurs(A) : f.vue === "versions" ? vueVersions(A) : vueParties(sel.parties, c)}
       <div id="st-detail"></div>`
       : `<div class="empty">Aucune partie avec ces filtres.</div>`}`;
 
     const relire = () => render(main).catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
     const lier = (id, k, conv) => { const el = main.querySelector("#" + id); if (el) el.addEventListener("change", () => { f[k] = conv ? conv(el) : el.value; f.detail = null; relire(); }); };
-    lier("st-periode", "periode"); lier("st-type", "type"); lier("st-carte", "carte"); lier("st-taille", "taille"); lier("st-prereglage", "prereglage");
+    lier("st-periode", "periode"); lier("st-type", "type"); lier("st-carte", "carte"); lier("st-taille", "taille"); lier("st-prereglage", "prereglage"); lier("st-version", "version");
     lier("st-comparer", "comparer", el => el.checked);
     main.querySelector("#st-recharger").addEventListener("click", () => { main.innerHTML = `<div class="empty">Chargement…</div>`; render(main, true).catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; }); });
     if (!t.parties) return;
     main.querySelector("#st-vue").addEventListener("click", e => { const b = e.target.closest("button[data-v]"); if (!b) return; f.vue = b.dataset.v; f.detail = null; relire(); });
+    // tableaux des vues Patch / Parties / Imposteurs : tri par table (data-t = nom du tableau)
+    main.querySelectorAll("th[data-t]").forEach(th => th.addEventListener("click", () => {
+      const t = f.tris[th.dataset.t], k = th.dataset.c;
+      if (t.k === k) t.asc = !t.asc; else { t.k = k; t.asc = th.dataset.texte === "1"; }
+      relire();
+    }));
+    main.querySelectorAll("tr[data-ver]").forEach(tr => tr.addEventListener("click", () => { f.version = "v:" + tr.dataset.ver; f.vue = "roles"; f.detail = null; relire(); }));
+    main.querySelectorAll("button[data-role]").forEach(b => b.addEventListener("click", () => { f.vue = "roles"; f.detail = b.dataset.role; relire(); }));
+    if (!VUES_ROLES.has(f.vue)) return;
     main.querySelectorAll("th[data-k]").forEach(th => th.addEventListener("click", () => {
       const k = th.dataset.k;
       if (f.tri === k) f.asc = !f.asc; else { f.tri = k; f.asc = k === "nom" || k === "camp"; }
@@ -304,6 +404,154 @@
             : `<td class="${c.c ? couleurEcart(v[c.k]) : ""}">${c.f(v[c.k])}</td>`).join("")}</tr>`;
       }).join("")}
       </tbody></table></div>`;
+  }
+
+  // ------------------------------------------------------------ 25/12/2026 : vues Capacités, Imposteurs, Par patch, Parties
+  const AIDE_VUE = {
+    roles: `Clique un en-tête pour trier, une ligne pour le détail. Grisé : moins de ${MIN_N} parties, peu fiable.`,
+    modifs: `Clique un en-tête pour trier, une ligne pour le détail. Grisé : moins de ${MIN_N} parties, peu fiable.`,
+    statuts: `Clique un en-tête pour trier, une ligne pour le détail. Grisé : moins de ${MIN_N} parties, peu fiable.`,
+    mecaniques: "Ce que chaque rôle fait de son pouvoir, en moyenne par partie (parties enregistrées depuis le format v3).",
+    imposteurs: "Kills, sabotages et fins de partie des imposteurs. Clique un en-tête pour trier.",
+    versions: "Une ligne par version de SusMod du host. Clique une ligne pour voir les rôles de ce patch seulement.",
+    parties: "Toutes les parties des filtres. Clique un en-tête pour trier (ex. par patch).",
+  };
+
+  /** Tableau triable : cols = [{ c, t, v(ligne), f?, texte?, info?, cls?(valeur) }], tri gardé dans f.tris[nom]. */
+  function tableTri(nom, cols, lignes, attrs) {
+    const t = f.tris[nom];
+    if (!cols.some(c => c.c === t.k)) t.k = cols[0].c;
+    const col = cols.find(c => c.c === t.k);
+    const vals = lignes.map(l => ({ l, v: Object.fromEntries(cols.map(c => [c.c, c.v(l)])) }));
+    vals.sort((a, b) => {
+      const x = a.v[col.c], y = b.v[col.c];
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+      const d = col.cmp ? col.cmp(x, y) : typeof x === "string" ? x.localeCompare(y, "fr") : x - y;
+      return t.asc ? d : -d;
+    });
+    return `<div class="scroll"><table class="st-table"><thead><tr>${cols.map(c => `<th data-t="${nom}" data-c="${c.c}" data-texte="${c.texte ? 1 : 0}" class="${c.c === t.k ? "sorted" + (t.asc ? " asc" : "") : ""}${c.texte ? " left" : ""}" ${c.info ? `title="${esc(c.info)}"` : ""}>${esc(c.t)}</th>`).join("")}</tr></thead><tbody>
+      ${vals.map(({ l, v }) => `<tr ${attrs ? attrs(l) : ""}>${cols.map(c => `<td class="${c.texte ? "left " : ""}${c.cls ? c.cls(v[c.c], l) : ""}">${c.h ? c.h(l, v[c.c]) : c.f ? c.f(v[c.c]) : esc(v[c.c] == null ? "–" : v[c.c])}</td>`).join("")}</tr>`).join("")}
+      </tbody></table></div>`;
+  }
+  const dotRole = s => `<span class="dot" style="background:${CAMP_COULEUR[campDe(s)] || "var(--neutral)"}"></span>`;
+
+  /** Capacités : une carte par rôle avec chacun de ses compteurs (moyenne par partie, parties où utilisé, total) et ses ratios. */
+  function vueMecaniques(A) {
+    const roles = [...A.roles.values()].filter(s => s.objN > 0).sort((a, b) => {
+      const ordre = { "Imposteur": 0, "Coéquipier": 1, "Solo": 2, "Neutre": 3 };
+      return (ordre[campDe(a)] ?? 9) - (ordre[campDe(b)] ?? 9) || b.n - a.n;
+    });
+    const cles = s => Object.keys(s.obj).filter(k => !OBJ_PAS_ROLE.has(k));
+    const avec = roles.filter(s => cles(s).length || s.jE);
+    const sans = roles.filter(s => !cles(s).length && !s.jE && !BASE[s.nom]);
+    if (!avec.length) return `<div class="empty">Aucun compteur de capacité dans ces parties.</div>`;
+    const cartes = avec.map(s => {
+      const lignes = [];
+      for (const k of cles(s).sort((a, b) => (OBJ[a] || a).localeCompare(OBJ[b] || b, "fr"))) {
+        if (k === "charmes" || k === "aCharmer") continue;
+        lignes.push([esc(OBJ[k] || k), fNum(s.obj[k] / s.objN), OBJ_FIN.has(k) ? "–" : fPct(pct(s.objUse[k] || 0, s.objN)), fNum(s.obj[k])]);
+      }
+      for (const r of RATIOS) {
+        if (s.obj[r.a] == null && !(r.b[0] in s.obj)) continue;
+        const den = r.b.reduce((n, k) => n + (k === "*kills" ? s.killsV3 : s.obj[k] || 0), 0);
+        if (!den) continue;
+        lignes.push([`<i>${esc(r.t)}</i>`, `<b>${fPct(pct(s.obj[r.a] || 0, den))}</b>`, "", `${fNum(s.obj[r.a] || 0)} / ${fNum(den)}`]);
+      }
+      if (s.jE) lignes.push(["<i>Jugements réussis</i>", `<b>${fPct(pct(s.jR, s.jE))}</b>`, "", `${s.jR} / ${s.jE}`]);
+      if (campDe(s) === "Imposteur" || s.kills) lignes.push(["Kills", fNum(s.n ? s.kills / s.n : null), "", s.kills]);
+      return `<div class="card st-meca${s.objN < MIN_N ? " st-peu" : ""}">
+        <h2>${dotRole(s)}${esc(s.nom)} <span class="adm-meta">· ${s.objN} partie${s.objN > 1 ? "s" : ""} · ${fPct(pct(s.w, s.n))} de victoires</span></h2>
+        <div class="scroll"><table class="plain"><thead><tr><th></th><th>Par partie</th><th title="Part de ses parties où il l'a fait au moins une fois">Utilisé</th><th>Total</th></tr></thead>
+        <tbody>${lignes.map(l => `<tr>${l.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <button class="linkbtn small" data-role="${esc(s.nom)}">Tout le détail du rôle →</button></div>`;
+    }).join("");
+    return `<div class="st-meca-grid">${cartes}</div>
+      ${sans.length ? `<p class="muted small" style="margin-top:14px">Pas encore de compteur de capacité enregistré par SusMod pour : ${sans.map(s => esc(s.nom)).join(", ")}.</p>` : ""}`;
+  }
+
+  /** Imposteurs : chiffres globaux, tableau par rôle d'imposteur, puis par type de sabotage. */
+  function vueImposteurs(A) {
+    const t = A.tot, im = t.imp;
+    const imps = [...A.roles.values()].filter(s => campDe(s) === "Imposteur");
+    const finsImp = t.camp.imp;
+    const kpis = `<div class="kpis">
+      <div class="kpi"><b style="color:var(--imp)">${fPct(pct(t.camp.imp, t.parties))}</b><span>victoires des imposteurs</span></div>
+      <div class="kpi"><b>${fNum(im.v3 ? im.lances / im.v3 : null)}</b><span>sabotages lancés par partie</span></div>
+      <div class="kpi"><b>${fPct(pct(im.avecSab, im.v3))}</b><span>parties avec au moins 1 sabotage</span></div>
+      <div class="kpi"><b>${fNum(im.joueurs ? im.kills / im.joueurs : null)}</b><span>kills par imposteur et par partie</span></div>
+      <div class="kpi"><b>${fDuree(im.premierKillN ? im.premierKill / im.premierKillN : null)}</b><span>avant le 1er kill (moyenne)</span></div>
+      <div class="kpi"><b>${fNum(t.parties ? im.killsTour1 / t.parties : null)}</b><span>kills avant la 1re réunion</span></div>
+    </div>
+    ${finsImp ? `<p class="muted small">Victoires des imposteurs : ${fPct(pct(im.finKill, finsImp))} par les kills · ${fPct(pct(im.finSab, finsImp))} par un sabotage · ${fPct(pct(im.finVote, finsImp))} par le vote · reste : autres fins.</p>` : ""}`;
+    const colsImp = [
+      { c: "nom", t: "Rôle", v: s => s.nom, texte: true, h: s => `${dotRole(s)}<b>${esc(s.nom)}</b>` },
+      { c: "n", t: "Parties", v: s => s.n },
+      { c: "w", t: "Victoires", v: s => pct(s.w, s.n), f: fPct },
+      { c: "kills", t: "Kills / partie", v: s => s.n ? s.kills / s.n : null, f: fNum },
+      { c: "sab", t: "Sabotages / partie", v: s => s.objN ? (s.obj.sabotages || 0) / s.objN : null, f: fNum, info: "Parties enregistrées depuis le format v3" },
+      { c: "sabU", t: "Sabote (au moins 1)", v: s => s.objN ? pct(s.objUse.sabotages || 0, s.objN) : null, f: fPct, info: "Part de ses parties où il a lancé au moins un sabotage" },
+      { c: "vivant", t: "Vivant à la fin", v: s => pct(s.vivants, s.presents), f: fPct },
+      { c: "ejecte", t: "Éjecté", v: s => pct(s.ejectes, s.n), f: fPct },
+      { c: "t1", t: "Mort au tour 1", v: s => pct(s.t1, s.n), f: fPct },
+      { c: "sig", t: "Signal. / partie", v: s => s.v2 ? s.sig / s.v2 : null, f: fNum, info: "Cadavres signalés (auto-signalement compris)" },
+      { c: "urg", t: "Urgences / partie", v: s => s.v2 ? s.urg / s.v2 : null, f: fNum },
+      { c: "pts", t: "Points Ranked", v: s => s.ptsN ? s.pts / s.ptsN : null, f: fSigne },
+    ];
+    const sabs = [...t.sabTypes.values()];
+    const colsSab = [
+      { c: "nom", t: "Sabotage", v: s => s.nom, texte: true },
+      { c: "n", t: "Nombre", v: s => s.n },
+      { c: "pp", t: "Par partie", v: s => t.sabListeN ? s.n / t.sabListeN : null, f: fNum },
+      { c: "parties", t: "Parties où lancé", v: s => pct(s.parties, t.sabListeN), f: fPct },
+      { c: "duree", t: "Durée moyenne", v: s => s.n ? s.duree / s.n : null, f: v => v == null ? "–" : Math.round(v) + " s" },
+      { c: "aides", t: "Réparateurs moyens", v: s => s.n ? s.aides / s.n : null, f: fNum, info: "Joueurs qui ont agi pour réparer" },
+    ];
+    return `${kpis}
+      <div class="card" style="margin-top:14px"><h2>Rôles d'imposteur</h2>${imps.length ? tableTri("imp", colsImp, imps, s => `class="${s.n < MIN_N ? "st-peu" : ""}"`) : `<div class="muted">Aucun imposteur.</div>`}</div>
+      <div class="card" style="margin-top:14px"><h2>Sabotages (tous camps confondus)</h2>${sabs.length ? tableTri("sab", colsSab, sabs) : `<div class="muted">Aucun sabotage enregistré.</div>`}
+        <p class="muted small">Moyenne : ${fNum(t.sabListeN ? t.sabListe / t.sabListeN : null)} sabotage(s) par partie (portes non comptées).</p></div>`;
+  }
+
+  /** Par patch : une ligne par version de SusMod. */
+  function vueVersions(A) {
+    const lignes = [...A.tot.versions.values()];
+    const cols = [
+      { c: "ver", t: "Patch", v: l => l.ver, cmp: cmpVersion, texte: true, h: l => `<b>${esc(nomVersion(l.ver))}</b>` },
+      { c: "dates", t: "Joué du … au …", v: l => l.debut, texte: true, h: l => l.debut === l.fin ? fJour(l.debut) : `${fJour(l.debut)} → ${fJour(l.fin)}` },
+      { c: "n", t: "Parties", v: l => l.n },
+      { c: "classees", t: "Classées", v: l => l.classees },
+      { c: "joueurs", t: "Joueurs moy.", v: l => l.joueurs / l.n, f: fNum },
+      { c: "duree", t: "Durée moy.", v: l => l.duree / l.n, f: fDuree },
+      { c: "reunions", t: "Réunions", v: l => l.reunions / l.n, f: fNum },
+      { c: "crew", t: "Équipiers", v: l => pct(l.crew, l.n), f: fPct },
+      { c: "imp", t: "Imposteurs", v: l => pct(l.imp, l.n), f: fPct },
+      { c: "solo", t: "Solo / couple", v: l => pct(l.solo, l.n), f: fPct },
+      { c: "kills", t: "Kills / partie", v: l => l.kills / l.n, f: fNum },
+      { c: "pk", t: "1er kill", v: l => l.pkN ? l.pk / l.pkN : null, f: fDuree, info: "Temps moyen avant le premier kill" },
+      { c: "sab", t: "Sabotages / partie", v: l => l.sabN ? l.sab / l.sabN : null, f: fNum },
+    ];
+    return tableTri("versions", cols, lignes, l => `class="click${l.n < MIN_N ? " st-peu" : ""}" data-ver="${esc(l.ver)}"`);
+  }
+
+  /** Liste des parties, triable (par patch, date, carte...). */
+  function vueParties(parties, c) {
+    const couleur = { crew: "var(--crew)", imp: "var(--imp)", solo: "var(--solo)" };
+    const cols = [
+      { c: "date", t: "Date", v: g => g.date, texte: true, h: g => { const d = new Date(g.date); return isNaN(d) ? esc(g.date) : d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); } },
+      { c: "ver", t: "Patch", v: g => version(g), cmp: cmpVersion, texte: true, h: g => version(g) === "?" ? `<span class="muted">avant 0.5</span>` : esc(version(g)) },
+      { c: "carte", t: "Carte", v: g => g.carte || "?", texte: true },
+      { c: "joueurs", t: "Joueurs", v: g => g.joueurs.length },
+      { c: "duree", t: "Durée", v: g => g.duree || 0, f: fDuree },
+      { c: "reunions", t: "Réunions", v: g => g.reunions || 0 },
+      { c: "kills", t: "Kills", v: g => g.joueurs.reduce((n, j) => n + (j.kills || 0), 0) },
+      { c: "sab", t: "Sabotages", v: g => Array.isArray(g.sabotagesListe) ? g.sabotagesListe.length : null },
+      { c: "fin", t: "Fin", v: g => finPartie(g), texte: true, h: g => `<span class="dot" style="background:${couleur[g.camp] || "var(--neutral)"}"></span>${esc(finPartie(g))}` },
+      { c: "type", t: "Type", v: g => g.ranked === true ? "Classée" : "Amicale", texte: true },
+      { c: "pre", t: "Préréglage", v: g => g.prereglage && g.prereglage.lettre || null, texte: true },
+    ];
+    const MAX = 400;
+    const liste = parties.length > MAX ? [...parties].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, MAX) : parties;
+    return `${tableTri("parties", cols, liste)}${parties.length > MAX ? `<p class="muted small">Seulement les ${MAX} plus récentes sur ${parties.length} : affine avec les filtres.</p>` : ""}`;
   }
 
   // ------------------------------------------------------------ détail d'un rôle

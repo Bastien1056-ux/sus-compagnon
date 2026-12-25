@@ -62,7 +62,9 @@
     stats: ["Équilibrage", "Stats des rôles", "Victoires, kills, morts, votes et objectifs de chaque rôle, pour équilibrer pendant la saison. Mêmes parties que le site (parties validées)."],
     prereglage: ["Ranked", "Rotation Ranked", "Jusqu'à 3 préréglages (A, B, C). Le serveur en tire un au sort pour chaque partie classée ; SusMod l'applique tout seul chez le host."],
     sondage: ["Communauté", "Sondage des rôles", "Rôle préféré et rôle le moins aimé, parmi les rôles des préréglages A, B et C. Les joueurs ne voient les résultats qu'à la fin du sondage ; toi, tu les vois en direct ici."],
+    points: ["Ranked", "Points bonus", "Donner ou retirer des points Ranked à la main (ex. un joueur qui a perdu des points à cause d'un bug corrigé). Chaque ajout est inscrit au journal et peut être annulé."],
     hosts: ["Hosts", "Hosts", "Les hosts s'inscrivent seuls depuis le launcher (« auto ») et hébergent du Ranked librement. Actif = sa clé fonctionne : décoche pour couper un host. Vérifier ses parties = elles passent en attente."],
+    titres: ["Joueurs", "Titres", "Titres affichés dans les lobbys SusMod (avant le lancement de la partie) et sur le site, pour les joueurs qui ont lié leur appareil. Chaque joueur équipe un titre de son inventaire sur Sus Compagnon. « Bêta testeur » se donne tout seul (10 parties pendant la bêta)."],
     admins: ["Accès", "Admins", "Les personnes qui ont accès à cet espace. La clé d'un nouvel admin ne s'affiche qu'une fois. Désactive un admin pour lui couper l'accès tout de suite."],
     saisons: ["Ranked", "Saisons", "Chaque saison a ses dates. Le classement repart de zéro au début de chaque saison."],
     patch: ["Site", "Patch notes", "Les nouveautés du mod, du site et du launcher, affichées sur Sus Compagnon dès qu'elles sont publiées."],
@@ -73,7 +75,7 @@
     const [crumb, title, sub] = PAGES[tab];
     head.innerHTML = `<div class="crumbs">${esc(crumb)}</div><div class="pagehead-row"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div></div>`;
     main.innerHTML = `<div class="empty">Chargement…</div>`;
-    ({ attente: renderAttente, stats: () => window.SusAdminStats.render(main), prereglage: renderPrereglage, sondage: renderSondage, hosts: renderHosts, admins: renderAdmins, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
+    ({ attente: renderAttente, stats: () => window.SusAdminStats.render(main), prereglage: renderPrereglage, sondage: renderSondage, titres: renderTitres, points: renderPoints, hosts: renderHosts, admins: renderAdmins, saisons: renderSaisons, patch: renderPatchNotes, journal: renderJournal })[tab]()
       .catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
   }
 
@@ -225,6 +227,140 @@
         $("h-copier").addEventListener("click", () => navigator.clipboard.writeText(r.cle).then(() => { $("h-copie").textContent = "Copiée."; }));
         $("h-add-err").textContent = "";
       } catch (e) { $("h-add-err").textContent = e.message; }
+    });
+  }
+
+  // ------------------------------------------------------------ points bonus / malus (25/12/2026)
+  async function renderPoints() {
+    const BASE = SUS_CONFIG.api.replace(/\/+$/, "");
+    const [{ ajustements }, d] = await Promise.all([api("ajustements"), fetch(BASE + "/donnees", { cache: "no-store" }).then(r => r.json())]);
+    // joueurs connus (pseudo le plus récent) d'après les parties publiques
+    const joueurs = new Map();
+    for (const g of d.parties || []) for (const j of g.joueurs || []) {
+      const p = joueurs.get(j.uid) || { uid: j.uid, nom: j.nom, n: 0 };
+      p.nom = String(j.nom || "?").replace(/<[^>]*>/g, ""); p.n++; joueurs.set(j.uid, p);
+    }
+    const liste = [...joueurs.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+    const nomDe = uid => (joueurs.get(uid) || {}).nom;
+    main.innerHTML = `
+      <div class="adm-card"><h3>Donner (ou retirer) des points</h3>
+        <div class="adm-meta">Les points comptent dans la saison en cours, à la date d'aujourd'hui, comme un gain hors partie. Nombre négatif = retirer des points. Visible sur le site, dans le launcher et avec !rang.</div>
+        <div class="form-row">
+          <input id="pt-joueur" list="pt-liste" placeholder="Pseudo du joueur" autocomplete="off">
+          <datalist id="pt-liste">${liste.map(p => `<option value="${esc(p.nom)} · ${esc(p.uid)}">${p.n} parties</option>`).join("")}</datalist>
+          <input id="pt-points" type="number" step="1" placeholder="Points (ex. 80)" style="max-width:140px">
+          <input id="pt-raison" maxlength="120" placeholder="Raison (ex. compensation bug Voyante)">
+          <button class="btn btn-gold" id="pt-ok">Ajouter</button></div>
+        <div class="err" id="pt-err"></div></div>
+      <div class="scroll" style="margin-top:16px"><table class="plain"><thead><tr><th>Date</th><th>Joueur</th><th>Points</th><th class="left">Raison</th><th>Par</th><th></th></tr></thead><tbody>
+      ${ajustements.length ? ajustements.map(a => `<tr data-id="${esc(a.id)}"><td>${fmtDate(a.date)}</td><td><b>${esc(a.nom || nomDe(a.uid) || a.uid)}</b></td>
+        <td style="color:${a.points > 0 ? "var(--good)" : "var(--bad)"};font-weight:700">${a.points > 0 ? "+" : ""}${a.points}</td>
+        <td class="left">${esc(a.raison)}</td><td>${esc(a.admin || "")}</td><td><button class="linkbtn" data-sup>Annuler</button></td></tr>`).join("")
+        : `<tr><td colspan="6" class="muted">Aucun ajustement pour l'instant.</td></tr>`}
+      </tbody></table></div>`;
+    $("pt-ok").addEventListener("click", async () => {
+      const txt = $("pt-joueur").value.trim();
+      const m = txt.match(/([0-9a-f]{12})\s*$/);
+      const cands = m ? liste.filter(p => p.uid === m[1]) : liste.filter(p => p.nom.toLowerCase() === txt.toLowerCase());
+      if (cands.length !== 1) { $("pt-err").textContent = cands.length ? "Plusieurs joueurs ont ce pseudo : choisis dans la liste." : "Joueur introuvable : choisis-le dans la liste."; return; }
+      const p = cands[0], points = parseInt($("pt-points").value, 10);
+      if (!confirm(`${points > 0 ? "Donner" : "Retirer"} ${Math.abs(points)} points à ${p.nom} ?`)) return;
+      try {
+        await api("ajustement_ajouter", { uid: p.uid, nom: p.nom, points, raison: $("pt-raison").value });
+        renderPoints().catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
+      } catch (e) { $("pt-err").textContent = e.message; }
+    });
+    main.querySelectorAll("[data-sup]").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("Annuler cet ajustement ? Les points seront retirés du classement.")) return;
+      try { await api("ajustement_supprimer", { id: b.closest("tr").dataset.id }); renderPoints(); } catch (e) { alert(e.message); }
+    }));
+  }
+
+  // ------------------------------------------------------------ titres de lobby (25/12/2026)
+  const ORIGINES_TITRE = { beta: "Bêta (auto)", admin: "Donné par un admin", saison: "Saison", evenement: "Événement" };
+  async function renderTitres() {
+    const d = await api("titres");
+    const lies = d.joueursLies || [];
+    const nomJoueur = uid => { const j = lies.find(x => x.uid === uid); return j && j.nom ? j.nom : uid; };
+    main.innerHTML = `
+      <div class="scroll"><table class="plain"><thead><tr><th class="left">Titre</th><th class="left">Description</th><th>Joueurs</th><th>Équipé par</th><th class="left">Réglages</th></tr></thead><tbody>
+      ${d.titres.map(t => `<tr data-id="${esc(t.id)}"><td class="left"><b>${esc(t.nom)}</b>${t.protege ? ` <span class="tag">auto</span>` : ""}</td>
+        <td class="left" style="max-width:340px">${esc(t.description) || "<span class='muted'>–</span>"}</td>
+        <td>${t.possesseurs}</td><td>${t.equipes}</td>
+        <td class="left"><div class="form-row" style="margin:0">
+          <label class="switch"><input type="checkbox" data-actif ${t.actif ? "checked" : ""}>Actif</label>
+          <button class="btn btn-ghost" data-voir>Voir les joueurs</button>
+          <button class="btn btn-ghost" data-modif>Modifier</button>
+          ${t.protege ? "" : `<button class="btn btn-ghost" data-suppr>Supprimer</button>`}</div></td></tr>
+        <tr class="t-detail" data-pour="${esc(t.id)}" hidden><td colspan="5"></td></tr>`).join("")}
+      </tbody></table></div><div class="err" id="t-err"></div>
+
+      <div class="adm-card" style="margin-top:16px"><h3>Donner un titre à un joueur</h3>
+        <div class="adm-meta">Seulement les joueurs qui ont lié au moins un appareil (${lies.length}). Le joueur l'équipe ensuite lui-même sur Sus Compagnon (Mon joueur → Inventaire).</div>
+        <div class="form-row">
+          <select id="t-don-titre">${d.titres.map(t => `<option value="${esc(t.id)}">${esc(t.nom)}</option>`).join("")}</select>
+          <input id="t-don-joueur" list="t-lies" placeholder="Pseudo du joueur" autocomplete="off">
+          <datalist id="t-lies">${lies.map(j => `<option value="${esc(j.nom || j.uid)}">${esc(j.uid)}</option>`).join("")}</datalist>
+          <button class="btn btn-gold" id="t-donner">Donner</button></div>
+        <div class="err" id="t-don-err"></div><div class="ok-msg" id="t-don-ok"></div></div>
+
+      <div class="adm-card"><h3>Créer un titre</h3>
+        <div class="adm-meta">16 caractères au plus (le pseudo est coupé dans le jeu s'il est trop long), sans | &lt; &gt;. Ordre : petit nombre = affiché en premier dans l'inventaire.</div>
+        <div class="form-row"><input id="t-nom" placeholder="Nom du titre (ex. Champion S1)" maxlength="16">
+          <input id="t-desc" placeholder="Description (comment il s'obtient)" maxlength="140" style="flex:1;min-width:220px">
+          <input id="t-ordre" type="number" min="0" max="10000" value="100" style="width:90px" aria-label="Ordre">
+          <button class="btn btn-ghost" id="t-creer">Créer</button></div>
+        <div class="err" id="t-add-err"></div></div>`;
+
+    const ligne = el => el.closest("tr[data-id]");
+    main.querySelectorAll("[data-actif]").forEach(i => i.addEventListener("change", async () => {
+      try { await api("titre_modifier", { id: ligne(i).dataset.id, actif: i.checked }); $("t-err").textContent = ""; }
+      catch (e) { i.checked = !i.checked; $("t-err").textContent = e.message; }
+    }));
+    main.querySelectorAll("[data-suppr]").forEach(b => b.addEventListener("click", async () => {
+      const t = d.titres.find(x => x.id === ligne(b).dataset.id);
+      if (!confirm(`Supprimer le titre « ${t.nom} » ? Il disparaît de l'inventaire des ${t.possesseurs} joueur(s) qui l'ont. C'est définitif (pour le cacher sans l'effacer, décoche « Actif »).`)) return;
+      try { await api("titre_supprimer", { id: t.id }); render(); } catch (e) { $("t-err").textContent = e.message; }
+    }));
+    main.querySelectorAll("[data-modif]").forEach(b => b.addEventListener("click", async () => {
+      const t = d.titres.find(x => x.id === ligne(b).dataset.id);
+      const nom = prompt("Nom du titre (16 caractères au plus) :", t.nom);
+      if (nom === null) return;
+      const description = prompt("Description :", t.description);
+      if (description === null) return;
+      const ordre = prompt("Ordre (petit = en premier) :", String(t.ordre));
+      if (ordre === null) return;
+      try { await api("titre_modifier", { id: t.id, nom, description, ordre: parseInt(ordre, 10) || 0 }); render(); } catch (e) { $("t-err").textContent = e.message; }
+    }));
+    main.querySelectorAll("[data-voir]").forEach(b => b.addEventListener("click", async () => {
+      const id = ligne(b).dataset.id, tr = main.querySelector(`tr[data-pour="${CSS.escape(id)}"]`), cell = tr.firstElementChild;
+      if (!tr.hidden) { tr.hidden = true; return; }
+      tr.hidden = false; cell.innerHTML = `<span class="muted">Chargement…</span>`;
+      try {
+        const r = await api("titre_possesseurs", { id });
+        cell.innerHTML = r.possesseurs.length ? `<div class="card" style="margin:4px 0">${r.possesseurs.map(p => `<div class="row" data-uid="${esc(p.uid)}">
+            <span><b>${esc(p.nom || p.uid)}</b> <span class="muted">· ${esc(ORIGINES_TITRE[p.origine] || p.origine)} · ${fmtDate(p.obtenu_le)}</span>${p.equipe ? ` <span class="tag ranked">équipé</span>` : ""}</span>
+            <button class="btn btn-ghost" data-retirer>Retirer</button></div>`).join("")}</div>`
+          : `<span class="muted">Personne n'a encore ce titre.</span>`;
+        cell.querySelectorAll("[data-retirer]").forEach(x => x.addEventListener("click", async () => {
+          const uid = x.closest("[data-uid]").dataset.uid;
+          if (!confirm(`Retirer ce titre à ${nomJoueur(uid)} ?`)) return;
+          try { await api("titre_retirer", { id, uid }); render(); } catch (e) { $("t-err").textContent = e.message; }
+        }));
+      } catch (e) { cell.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    }));
+    $("t-donner").addEventListener("click", async () => {
+      $("t-don-err").textContent = ""; $("t-don-ok").textContent = "";
+      const saisi = $("t-don-joueur").value.trim();
+      const trouves = lies.filter(j => j.uid === saisi.toLowerCase() || (j.nom || "").toLowerCase() === saisi.toLowerCase());
+      if (!trouves.length) { $("t-don-err").textContent = "Aucun joueur lié avec ce pseudo. Le joueur doit d'abord faire /cmd lier en jeu puis entrer le code sur le site."; return; }
+      if (trouves.length > 1) { $("t-don-err").textContent = "Plusieurs joueurs liés portent ce pseudo : choisis-en un dans la liste (identifiants " + trouves.map(j => j.uid).join(", ") + ") et colle son identifiant."; return; }
+      try { await api("titre_donner", { id: $("t-don-titre").value, uid: trouves[0].uid }); $("t-don-ok").textContent = "Titre donné à " + (trouves[0].nom || trouves[0].uid) + "."; }
+      catch (e) { $("t-don-err").textContent = e.message; }
+    });
+    $("t-creer").addEventListener("click", async () => {
+      try { await api("titre_creer", { nom: $("t-nom").value, description: $("t-desc").value, ordre: parseInt($("t-ordre").value, 10) || 0 }); render(); }
+      catch (e) { $("t-add-err").textContent = e.message; }
     });
   }
 

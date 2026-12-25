@@ -470,3 +470,25 @@
   .sdg-home .sdg-status { margin-bottom: 12px; }
   @media (max-width: 760px) { .sdg-res { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 560px) { .sdg-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sdg-role { padding: 9px 10px 9px 14px; } .sdg-role b { font-size: 13px; } }
+
+/* Inventaire (titres et couleurs de lobby, 25/12/2026) : panneau Mon joueur */
+.inv-apercu { background: radial-gradient(ellipse at center, #1b2030 0%, #0d0f16 75%); border: 1px solid var(--line); border-radius: 12px; padding: 14px 12px 16px; text-align: center; }
+.inv-apercu-lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.inv-apercu-ligne { text-shadow: 0 1px 0 #000, 0 0 6px rgba(0, 0, 0, .8); overflow-wrap: anywhere; }
+.inv-apercu-titre { font: 700 15px Manrope, sans-serif; color: #F2DDA7; }
+.inv-apercu-nom { font: 800 20px Manrope, sans-serif; color: #fff; }
+.inv-note { font-size: 12px; margin: 8px 0 0; }
+.inv-ligne { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.inv-lbl { font: 700 13px Sora; color: var(--text); }
+.inv-val { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inv-cartes { display: grid; gap: 8px; margin-top: 8px; }
+.inv-carte { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.inv-carte.on { border-color: rgba(214, 180, 110, .55); box-shadow: inset 0 0 0 1px rgba(214, 180, 110, .2); }
+.inv-carte-txt { flex: 1; min-width: 0; }
+.inv-carte-nom { font: 700 15px Sora; }
+.inv-carte-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.inv-carte-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.inv-equipe { font: 700 12px Sora; color: var(--gold2); padding: 6px 10px; border: 1px solid rgba(214, 180, 110, .4); border-radius: 999px; white-space: nowrap; }
+.inv-carte .inv-btn { white-space: nowrap; }
+/* Titre equipe a cote du pseudo (fiche joueur, classement, recherche) */
+.titre-j { display: inline-block; font: 600 11px Manrope, sans-serif; color: var(--gold2); border: 1px solid rgba(214, 180, 110, .35); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; white-space: nowrap; }

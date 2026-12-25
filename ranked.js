@@ -148,6 +148,18 @@
   }
   const adminSeasons = () => ADMIN_SEASONS.map(s => Object.assign({}, s));
 
+  // 25/12/2026 : points donnes / retires a la main par un admin (ex. compensation apres un bug), liste de l'API.
+  // Chaque ajustement compte dans la saison de sa date, a sa place dans l'ordre des parties ; ce n'est pas une partie.
+  let ADJUSTMENTS = [];
+  function setAdjustments(list) {
+    ADJUSTMENTS = (Array.isArray(list) ? list : [])
+      .filter(a => a && /^[0-9a-f]{12}$/.test(String(a.uid)) && Number.isFinite(Number(a.points)) && !isNaN(new Date(a.date)))
+      .map(a => ({ uid: String(a.uid), points: Math.round(Number(a.points)), date: new Date(a.date).toISOString(), raison: String(a.raison || "").slice(0, 120), nom: a.nom ? String(a.nom).slice(0, 40) : null }))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    return ADJUSTMENTS.length;
+  }
+  const adjustments = () => ADJUSTMENTS.map(a => Object.assign({}, a));
+
   /** Cle de saison d'une date (voir plus haut). "?" si la date est invalide. */
   const seasonKey = iso => {
     const d = new Date(iso);
@@ -284,9 +296,31 @@
         }
       }
     }
+    let adj = 0;
+    const lastName = new Map(); // dernier pseudo vu (pour un joueur qui n'a que des points bonus dans une saison)
+    function applyAdjustments(untilIso) {
+      while (adj < ADJUSTMENTS.length && ADJUSTMENTS[adj].date <= untilIso) {
+        const a = ADJUSTMENTS[adj++];
+        applyNegResets(a.date);
+        const key = seasonKey(a.date);
+        let P = seasons.get(key);
+        if (!P) { P = new Map(); seasons.set(key, P); }
+        let p = P.get(a.uid);
+        if (!p) {
+          const n = lastName.get(a.uid) || { nom: a.nom || "?", hex: "#888888" };
+          p = { uid: a.uid, name: n.nom, hex: n.hex, pts: 0, games: 0, wins: 0, best: 0, last: null, winStreak: 0, lossStreak: 0 };
+          P.set(a.uid, p);
+        }
+        p.pts += a.points;
+        p.bonus = (p.bonus || 0) + a.points;
+        p.best = Math.max(p.best, p.pts);
+      }
+    }
     for (const g of games) {
       if (g.ranked !== true) continue;
+      applyAdjustments(g.date);
       applyNegResets(g.date);
+      for (const j of g.joueurs) lastName.set(j.uid, { nom: j.nom, hex: j.hex });
       const key = seasonKey(g.date);
       let P = seasons.get(key);
       if (!P) { P = new Map(); seasons.set(key, P); }
@@ -305,6 +339,7 @@
         p.name = j.nom; p.hex = j.hex; p.last = gp.total;
       }
     }
+    applyAdjustments(nowIso || new Date().toISOString());
     applyNegResets(nowIso || new Date().toISOString()); // remise passee mais aucune partie depuis
     return { results, seasons, resetLog };
   }
@@ -334,7 +369,7 @@
     for (const key of [...seasons.keys()].sort()) {
       out[key] = computeSeason(seasons, key).map(p => ({
         uid: p.uid, nom: p.name, hex: p.hex, points: p.pts, rang: p.rank.name, classe: p.placed,
-        parties: p.games, victoires: p.wins, meilleur: p.best,
+        parties: p.games, victoires: p.wins, meilleur: p.best, ...(p.bonus ? { bonus: p.bonus } : {}),
       }));
     }
     return out;
@@ -343,7 +378,7 @@
   root.SusRanked = Object.freeze({
     IMP_MODS, clean, prepare, sanitizeGame,
     RANKS, LEGEND, LEGEND_TOP, LEGEND_MIN, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS,
-    rankOf, nextRank, seasonKey, setSeasons, adminSeasons, seasonInfo, parisDay, parisMidnight, shiftDay, streakMul, lossMul, t1Victim, badGame, gamePoints,
+    rankOf, nextRank, seasonKey, setSeasons, adminSeasons, setAdjustments, adjustments, seasonInfo, parisDay, parisMidnight, shiftDay, streakMul, lossMul, t1Victim, badGame, gamePoints,
     computeAll, computeSeason, standings,
   });
 })(typeof globalThis !== "undefined" ? globalThis : this);

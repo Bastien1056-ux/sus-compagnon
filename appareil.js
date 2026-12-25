@@ -12,6 +12,8 @@
  *   lier(code)       -> joueur ; garde le jeton
  *   moi()            -> joueur, verifie aupres du serveur (oublie le jeton si le serveur ne le connait plus)
  *   delier()         oublie cet appareil (serveur + navigateur)
+ *   inventaire()     -> { titres, equipe, couleur, saisonPassee, beta } (titres et couleurs de lobby, 25/12/2026)
+ *   equiper(id)      equipe ce titre de l'inventaire (null = aucun titre)
  *   onChange(f)      f() a chaque liaison / deliaison (evenement "sus-appareil" sur window)
  */
 (function () {
@@ -67,6 +69,8 @@
       if (memoire) { try { await appel("delier", null, true); } catch (e) { /* deja delie : on oublie quand meme */ } }
       garder(null);
     },
+    async inventaire() { return appel("inventaire", null, true); },
+    async equiper(id) { return appel("equiper", { titre: id || null }, true); },
     onChange(f) { window.addEventListener("sus-appareil", f); },
   };
 })();
