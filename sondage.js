@@ -63,9 +63,11 @@
     return `Encore ${j} jours pour voter`;
   }
   const quand = iso => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + " à " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
+  // 25/12/2026 : jusqu'a 3 voix (2 preferes + 1 moins aime, ou l'inverse) : colonnes prefere / prefere2, deteste / deteste2
+  const voixDe = (v, q) => v ? [v[q], v[q + "2"]].filter(Boolean) : [];
   function monVoteTexte(d, v) {
-    const bout = q => v[q] ? `<span class="sdg-mine" style="--qc:${Q[q].couleur}">${Q[q].icone}${esc(nomDe(d, v[q]))}</span>` : "";
-    return [bout("prefere"), bout("deteste")].filter(Boolean).join("");
+    const bouts = q => voixDe(v, q).map(id => `<span class="sdg-mine" style="--qc:${Q[q].couleur}">${Q[q].icone}${esc(nomDe(d, id))}</span>`);
+    return [...bouts("prefere"), ...bouts("deteste")].join("");
   }
 
   // ------------------------------------------------------------ page : vote en cours
@@ -76,7 +78,7 @@
       if (!roles.length) return "";
       return `<div class="sdg-camp"><div class="sdg-camp-t" style="color:${COULEURS[camp]}">${esc(titre)}</div><div class="sdg-roles">
         ${roles.map(r => {
-          const on = choix[q] === r.id, ailleurs = choix[autre] === r.id;
+          const on = choix[q].includes(r.id), ailleurs = choix[autre].includes(r.id);
           const desc = aide ? aide(r.nom) : "";
           const tip = (ailleurs ? (autre === "prefere" ? "Déjà choisi comme ton rôle préféré. " : "Déjà choisi comme le rôle que tu aimes le moins. ") : "") + desc;
           return `<button type="button" class="sdg-role${on ? " on" : ""}${ailleurs ? " ailleurs" : ""}" data-q="${q}" data-role="${esc(r.id)}" aria-pressed="${on}" style="--rc:${COULEURS[r.camp]}"${tip ? ` title="${esc(tip)}"` : ""}>
@@ -87,17 +89,17 @@
 
   function renderVote(main, d, opts) {
     const aide = opts.aide;
-    const choix = { prefere: d.monVote ? d.monVote.prefere : null, deteste: d.monVote ? d.monVote.deteste : null };
+    const choix = { prefere: voixDe(d.monVote, "prefere"), deteste: voixDe(d.monVote, "deteste") };
     const nb = d.sondage.roles.length;
     main.innerHTML = `<div class="sdg">
       <section class="card sdg-intro">
         <div class="kicker">${esc(resteTexte(d.sondage.fin))} · jusqu'au ${esc(d.sondage.finTexte)}</div>
-        <p>Quel rôle du Ranked adores-tu, et lequel ne supportes-tu plus ? Les ${nb} rôles des préréglages A, B et C sont là (les lettres sous chaque rôle). Un vote par appareil, que tu peux changer jusqu'à la fin. Les résultats seront dévoilés à la fin du sondage.</p>
+        <p>Quel rôle du Ranked adores-tu, et lequel ne supportes-tu plus ? Les ${nb} rôles des préréglages A, B et C sont là (les lettres sous chaque rôle). Tu as jusqu'à <b>trois votes</b> : deux rôles préférés et un rôle que tu aimes le moins, ou l'inverse. Un vote par appareil, que tu peux changer jusqu'à la fin. Les résultats seront dévoilés à la fin du sondage.</p>
         <div class="sdg-status" id="sdg-status"></div>
       </section>
       ${["prefere", "deteste"].map(q => {
         const t = d.sondage.questions.find(x => x.id === q);
-        return `<section class="card sdg-q" style="--qc:${Q[q].couleur}"><h2>${Q[q].icone}<span>${esc(t ? t.titre : q)}</span><em id="sdg-pick-${q}"></em></h2>
+        return `<section class="card sdg-q" style="--qc:${Q[q].couleur}"><h2>${Q[q].icone}<span>${esc(t ? t.titre : q)} <small class="muted">(1 ou 2)</small></span><em id="sdg-pick-${q}"></em></h2>
           <div id="sdg-grid-${q}"></div></section>`;
       }).join("")}
       <div class="sdg-send"><span id="sdg-msg" class="muted"></span><button class="btn btn-gold" id="sdg-go">Envoyer mon vote</button></div>
@@ -105,25 +107,33 @@
     </div>`;
 
     const root = main.querySelector(".sdg"), go = main.querySelector("#sdg-go"), msg = main.querySelector("#sdg-msg");
-    const pareil = () => d.monVote && d.monVote.prefere === choix.prefere && d.monVote.deteste === choix.deteste;
+    const meme = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+    const pareil = () => d.monVote && meme(voixDe(d.monVote, "prefere"), choix.prefere) && meme(voixDe(d.monVote, "deteste"), choix.deteste);
+    const total = () => choix.prefere.length + choix.deteste.length;
     function maj() {
       for (const q of ["prefere", "deteste"]) {
         main.querySelector("#sdg-grid-" + q).innerHTML = grille(d, q, choix, aide);
-        main.querySelector("#sdg-pick-" + q).textContent = choix[q] ? nomDe(d, choix[q]) : "";
+        main.querySelector("#sdg-pick-" + q).textContent = choix[q].map(id => nomDe(d, id)).join(" · ");
       }
       main.querySelector("#sdg-status").innerHTML = d.monVote
         ? `<span class="sdg-ok">Vote enregistré</span>${monVoteTexte(d, d.monVote)}<span class="muted small">${d.monVote.maj_le ? "le " + esc(quand(d.monVote.maj_le)) : ""}</span>`
         : `<span class="muted">Tu n'as pas encore voté depuis cet appareil.</span>`;
-      go.disabled = (!choix.prefere && !choix.deteste) || pareil();
+      go.disabled = !total() || pareil();
       go.textContent = d.monVote ? "Changer mon vote" : "Envoyer mon vote";
-      if (!msg.dataset.garder) msg.textContent = !choix.prefere && !choix.deteste ? "Choisis un rôle dans chaque liste." : pareil() ? "" : !choix.prefere || !choix.deteste ? "Tu peux aussi répondre à une seule question." : "";
+      if (!msg.dataset.garder) msg.textContent = !total() ? "Choisis tes rôles (jusqu'à trois votes)." : pareil() ? ""
+        : total() < 3 ? `Encore ${3 - total()} vote${3 - total() > 1 ? "s" : ""} possible${3 - total() > 1 ? "s" : ""} (deux dans une liste, un dans l'autre).` : "";
     }
     root.addEventListener("click", e => { // sur .sdg (recree a chaque affichage), pas sur main : pas d'ecouteurs en double
       const b = e.target.closest(".sdg-role");
       if (!b) return;
       const q = b.dataset.q, autre = q === "prefere" ? "deteste" : "prefere", id = b.dataset.role;
-      choix[q] = choix[q] === id ? null : id;         // re-cliquer enleve le choix
-      if (choix[q] && choix[autre] === id) choix[autre] = null; // un role ne peut pas etre les deux
+      if (choix[q].includes(id)) choix[q] = choix[q].filter(x => x !== id); // re-cliquer enleve le choix
+      else {
+        choix[autre] = choix[autre].filter(x => x !== id);                     // un role ne peut pas etre dans les deux listes
+        const max = choix[autre].length >= 2 ? 1 : 2;                            // 2 + 1 ou 1 + 2, jamais 2 + 2
+        choix[q] = [...choix[q], id];
+        while (choix[q].length > max) choix[q].shift();                         // trop de choix : le plus ancien s'en va
+      }
       delete msg.dataset.garder;
       maj();
     });
@@ -191,7 +201,7 @@
       if (d.ouvert) {
         el.innerHTML = `<section class="card sdg-home"><div class="kicker">Sondage · jusqu'au ${esc(d.sondage.finTexte)}</div>
           <h2>Ton rôle préféré du Ranked ?</h2>
-          <p class="muted">Et celui que tu aimes le moins. ${d.sondage.roles.length} rôles, un vote par appareil.</p>
+          <p class="muted">Et celui que tu aimes le moins. ${d.sondage.roles.length} rôles, jusqu'à trois votes par appareil.</p>
           ${d.monVote ? `<div class="sdg-status">${monVoteTexte(d, d.monVote)}</div>` : ""}
           <button class="btn btn-gold" id="sdg-home-go">${d.monVote ? "Changer mon vote" : "Voter"}</button></section>`;
       } else {
