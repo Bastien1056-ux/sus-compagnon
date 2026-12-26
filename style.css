@@ -353,7 +353,10 @@
   @media (max-width: 760px) {
     .topbar-in { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; }
     .logo span { display: none; }
-    .top-r .pill, .top-r .btn-ghost { display: none; }
+    /* 26/12/2026 : sur telephone, garder "Mon joueur" (inventaire, liaison) ; le launcher est un programme PC,
+       son bouton du haut est cache (il reste accessible par les cartes de la page). */
+    .top-r .pill, #launcher-btn { display: none; }
+    .top-r .btn-ghost { padding: 0 12px; white-space: nowrap; }
     .gsearch kbd { display: none; }
     #info { display: none; }
     .podium { grid-template-columns: minmax(0, 1fr); }
