@@ -88,13 +88,38 @@
     for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
     return 0;
   };
-  /** Filtre de patch : "" (tous), "v:0.7.1" (cette version), "min:0.7.0" (cette version et les suivantes). */
-  const versionOk = (g, fv) => !fv || (fv.startsWith("v:") ? version(g) === fv.slice(2) : version(g) !== "?" && cmpVersion(version(g), fv.slice(4)) >= 0);
+  // 26/12/2026 : filtre de patch en deux temps : un mode ("" tous, "v" un seul, "min" depuis, "max" jusqu'à, "entre")
+  // + une ou deux versions. Une version peut être une famille "0.7" = tous les 0.7.x (0.7.0, 0.7.1…).
+  const estFamille = v => /^\d+\.\d+$/.test(v);
+  const dansFamille = (ver, fam) => ver === fam || ver.startsWith(fam + ".");
+  const auMoins = (ver, lo) => ver !== "?" || lo === "?" ? cmpVersion(ver, lo) >= 0 : false;
+  const auPlus = (ver, hi) => cmpVersion(ver, hi) <= 0 || (estFamille(hi) && dansFamille(ver, hi));
+  const PMODES = { "": "Tous les patchs", v: "Un seul patch", min: "Depuis le patch…", max: "Jusqu'au patch…", entre: "Entre deux patchs" };
+  const versionOk = (g, p) => {
+    const ver = version(g);
+    if (!p.mode || !p.a) return true;
+    if (p.mode === "v") return estFamille(p.a) ? dansFamille(ver, p.a) : ver === p.a;
+    if (p.mode === "min") return auMoins(ver, p.a);
+    if (p.mode === "max") return auPlus(ver, p.a);
+    const [lo, hi] = cmpVersion(p.a, p.b || p.a) <= 0 ? [p.a, p.b || p.a] : [p.b, p.a];
+    return auMoins(ver, lo) && auPlus(ver, hi);
+  };
+  /** Plus petite version incluse par le filtre (pour "Comparer avec avant"), ou null. */
+  const versionDebut = p => !p.mode || !p.a || p.mode === "max" ? null
+    : p.mode === "entre" && p.b && cmpVersion(p.b, p.a) < 0 ? p.b : p.a;
+  const nomFiltrePatch = p => {
+    const n = v => v === "?" ? "avant SusMod 0.5" : estFamille(v) ? v + ".x" : v;
+    if (!p.mode || !p.a) return "";
+    if (p.mode === "v") return "patch " + n(p.a);
+    if (p.mode === "min") return "depuis " + n(p.a);
+    if (p.mode === "max") return "jusqu'à " + n(p.a);
+    return "de " + n(p.a) + " à " + n(p.b || p.a);
+  };
   /** Lundi (jour "AAAA-MM-JJ") de la semaine d'un jour. */
   const semaine = jour => R.shiftDay(jour, -((new Date(jour + "T12:00:00Z").getUTCDay() + 6) % 7));
 
   let cache = null; // { d, parties, points, jour, at }
-  const f = { periode: "tout", type: "toutes", carte: "", taille: "", prereglage: "", version: "", comparer: false, vue: "roles", tri: "n", asc: false, detail: null,
+  const f = { periode: "tout", type: "toutes", carte: "", taille: "", prereglage: "", patch: { mode: "", a: "", b: "" }, comparer: false, vue: "roles", tri: "n", asc: false, detail: null,
     tris: { versions: { k: "ver", asc: false }, parties: { k: "date", asc: false }, imp: { k: "n", asc: false }, sab: { k: "n", asc: false } } };
 
   async function charger(force) {
@@ -135,12 +160,17 @@
   }
   function selection(c) {
     const b = bornes(f.periode);
-    const base = c.parties.filter(g => (f.type === "toutes" || (f.type === "classees") === (g.ranked === true))
+    const autres = c.parties.filter(g => (f.type === "toutes" || (f.type === "classees") === (g.ranked === true))
       && (!f.carte || g.carte === f.carte) && tailleOk(g, f.taille)
-      && (!f.prereglage || (g.prereglage && g.prereglage.lettre) === f.prereglage) // 21/12/2026 : rotation Ranked
-      && versionOk(g, f.version)); // 25/12/2026 : patch (version SusMod du host)
+      && (!f.prereglage || (g.prereglage && g.prereglage.lettre) === f.prereglage)); // 21/12/2026 : rotation Ranked
+    const base = autres.filter(g => versionOk(g, f.patch)); // 25/12/2026 : patch (version SusMod du host)
     const dans = g => b.cle ? R.seasonKey(g.date) === b.cle : !b.debut || c.jour.get(g.id) >= b.debut;
-    return { parties: base.filter(dans), avant: f.comparer && b.debut ? base.filter(g => c.jour.get(g.id) < b.debut) : null };
+    // "Comparer avec avant" : avant la période choisie, sinon (26/12/2026) avant le premier patch du filtre
+    const vDebut = versionDebut(f.patch);
+    const avant = !f.comparer ? null
+      : b.debut ? base.filter(g => c.jour.get(g.id) < b.debut)
+      : vDebut ? autres.filter(g => cmpVersion(version(g), vDebut) < 0 && !(estFamille(vDebut) && dansFamille(version(g), vDebut))) : null;
+    return { parties: base.filter(dans), avant };
   }
 
   // ------------------------------------------------------------ calcul
@@ -300,17 +330,24 @@
     if (!pers.has(f.periode)) f.periode = "tout";
     const cartes = [...new Set(c.parties.map(g => g.carte || "?"))].sort();
     const lettres = [...new Set(c.parties.map(g => g.prereglage && g.prereglage.lettre).filter(Boolean))].sort();
-    const vers = [...new Set(c.parties.map(version))].sort(cmpVersion).reverse();
-    const optVersions = new Map([["", "Tous les patchs"]]);
-    for (const v of vers) optVersions.set("v:" + v, nomVersion(v) + " seulement");
-    for (const v of vers) if (v !== "?" && v !== vers[0]) optVersions.set("min:" + v, "Depuis " + nomVersion(v));
-    if (f.version && !optVersions.has(f.version)) f.version = "";
+    // Versions jouées + leurs familles ("0.7" = tous les 0.7.x), de la plus récente à la plus ancienne.
+    const vers = [...new Set(c.parties.map(version))];
+    const familles = [...new Set(vers.filter(v => v !== "?").map(v => v.split(".").slice(0, 2).join(".")))].sort((a, b) => cmpVersion(b, a));
+    const cleTri = v => estFamille(v) ? v + ".99999" : v; // la famille "0.7" en tête de ses 0.7.x
+    const listeVers = [...familles, ...vers].sort((a, b) => cmpVersion(cleTri(b), cleTri(a)));
+    const nVer = v => c.parties.filter(g => estFamille(v) ? dansFamille(version(g), v) : version(g) === v).length;
+    const optVers = new Map(listeVers.map(v => [v, v === "?" ? `Avant SusMod 0.5 (${nVer(v)})`
+      : estFamille(v) ? `${v} — tous les ${v}.x (${nVer(v)})` : `  ${v} (${nVer(v)})`]));
+    const P = f.patch;
+    if (!PMODES[P.mode]) P.mode = "";
+    if (P.mode && !optVers.has(P.a)) P.a = familles[0] || listeVers[0] || "";
+    if (P.mode === "entre" && !optVers.has(P.b)) P.b = listeVers[0] || "";
     const sel = selection(c);
     const A = agreger(sel.parties, c);
     const B = sel.avant ? agreger(sel.avant, c) : null;
     const t = A.tot;
     const opt = (o, cur) => [...(o instanceof Map ? o : Object.entries(o))].map(([k, v]) => `<option value="${esc(k)}" ${k === cur ? "selected" : ""}>${esc(v)}</option>`).join("");
-    const peutComparer = !!bornes(f.periode).debut;
+    const peutComparer = !!bornes(f.periode).debut || !!versionDebut(P);
 
     main.innerHTML = `
       <div class="tools st-tools">
@@ -318,9 +355,13 @@
         <select id="st-type" aria-label="Parties">${opt(TYPES, f.type)}</select>
         <select id="st-carte" aria-label="Carte"><option value="">Toutes les cartes</option>${cartes.map(k => `<option ${k === f.carte ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
         <select id="st-taille" aria-label="Taille du lobby">${opt(TAILLES, f.taille)}</select>
-        <select id="st-version" aria-label="Patch (version SusMod)">${opt(optVersions, f.version)}</select>
+        <span class="st-patch">
+          <select id="st-pmode" aria-label="Filtre de patch">${opt(PMODES, P.mode)}</select>
+          ${P.mode ? `<select id="st-pa" aria-label="${P.mode === "entre" ? "Du patch" : "Patch"}">${opt(optVers, P.a)}</select>` : ""}
+          ${P.mode === "entre" ? `<span class="muted small">et</span><select id="st-pb" aria-label="Au patch">${opt(optVers, P.b)}</select>` : ""}
+        </span>
         ${lettres.length || f.prereglage ? `<select id="st-prereglage" aria-label="Préréglage Ranked"><option value="">Tous les préréglages</option>${lettres.map(k => `<option value="${esc(k)}" ${k === f.prereglage ? "selected" : ""}>Préréglage ${esc(k)}</option>`).join("")}</select>` : ""}
-        <label class="switch" title="${peutComparer ? "" : "Choisis d'abord une période (saison, mois, patch ou derniers jours)"}"><input type="checkbox" id="st-comparer" ${f.comparer && peutComparer ? "checked" : ""} ${peutComparer ? "" : "disabled"}>Comparer avec avant${B ? ` (${B.tot.parties} parties)` : ""}</label>
+        <label class="switch" title="${peutComparer ? "" : "Choisis d'abord une période ou un filtre « Depuis le patch… »"}"><input type="checkbox" id="st-comparer" ${f.comparer && peutComparer ? "checked" : ""} ${peutComparer ? "" : "disabled"}>Comparer avec avant${B ? ` (${B.tot.parties} parties)` : ""}</label>
         <span class="hint">Données de ${c.at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} · <button class="linkbtn" id="st-recharger">Recharger</button></span>
       </div>
       ${t.parties ? `
@@ -343,7 +384,9 @@
 
     const relire = () => render(main).catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; });
     const lier = (id, k, conv) => { const el = main.querySelector("#" + id); if (el) el.addEventListener("change", () => { f[k] = conv ? conv(el) : el.value; f.detail = null; relire(); }); };
-    lier("st-periode", "periode"); lier("st-type", "type"); lier("st-carte", "carte"); lier("st-taille", "taille"); lier("st-prereglage", "prereglage"); lier("st-version", "version");
+    lier("st-periode", "periode"); lier("st-type", "type"); lier("st-carte", "carte"); lier("st-taille", "taille"); lier("st-prereglage", "prereglage");
+    const lierP = (id, k) => { const el = main.querySelector("#" + id); if (el) el.addEventListener("change", () => { P[k] = el.value; f.detail = null; relire(); }); };
+    lierP("st-pmode", "mode"); lierP("st-pa", "a"); lierP("st-pb", "b");
     lier("st-comparer", "comparer", el => el.checked);
     main.querySelector("#st-recharger").addEventListener("click", () => { main.innerHTML = `<div class="empty">Chargement…</div>`; render(main, true).catch(e => { main.innerHTML = `<div class="empty">Erreur : ${esc(e.message)}</div>`; }); });
     if (!t.parties) return;
@@ -354,7 +397,7 @@
       if (t.k === k) t.asc = !t.asc; else { t.k = k; t.asc = th.dataset.texte === "1"; }
       relire();
     }));
-    main.querySelectorAll("tr[data-ver]").forEach(tr => tr.addEventListener("click", () => { f.version = "v:" + tr.dataset.ver; f.vue = "roles"; f.detail = null; relire(); }));
+    main.querySelectorAll("tr[data-ver]").forEach(tr => tr.addEventListener("click", () => { f.patch = { mode: "v", a: tr.dataset.ver, b: "" }; f.vue = "roles"; f.detail = null; relire(); }));
     main.querySelectorAll("button[data-role]").forEach(b => b.addEventListener("click", () => { f.vue = "roles"; f.detail = b.dataset.role; relire(); }));
     if (!VUES_ROLES.has(f.vue)) return;
     main.querySelectorAll("th[data-k]").forEach(th => th.addEventListener("click", () => {
