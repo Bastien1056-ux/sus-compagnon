@@ -53,7 +53,7 @@
   // ---------------------------------------------------------------- RANKED : saisons d'un mois, points par partie
   // Le calcul est dans partage/ranked.js (SusRanked), le meme que sur le serveur. Ici : seulement l'affichage.
   const { RANKS, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS,
-          rankOf, seasonKey, streakMul, lossMul, t1Victim, badGame, gamePoints } = SusRanked;
+          rankOf, seasonKey, streakMul, lossMul, t1Victim, badGame, gamePoints, rulesAt } = SusRanked;
   const badge = (r, extra, size) => `<span class="badge" style="--rc:${r.color}">${SusRangs.icone(r.name, size || 20)}${esc(r.name)}${extra || ""}</span>`;
   /** Avatar rond dans la couleur du joueur dans le jeu. */
   const avatar = (name, hex, cls) => `<span class="av ${cls || ""}" style="--pc:${esc(hex || "#888")}">${esc(String(name || "?").charAt(0).toUpperCase())}</span>`;
@@ -404,6 +404,84 @@
 
   // ---------------------------------------------------------------- fiche joueur (toutes les parties, sans le ranked)
   const SHEET_TABS = { resume: { t: "Résumé" }, details: { t: "Stats détaillées" }, roles: { t: "Rôles et cartes" }, parties: { t: "Dernières parties" } };
+
+  // ---------------------------------------------------------------- 1.0 : succes de la saison 1 (partage/succes.js)
+  // Visibles sur le profil des joueurs LIES (et dans « Mon joueur »). ?succes=apercu : calcul sur toutes les parties (avant la saison).
+  const SUCCES_APERCU = /[?&]succes=apercu(&|$)/.test(location.search);
+  const succesDe = uid => window.SusSucces ? SusSucces.calculer(ALL, uid, SUCCES_APERCU ? { tout: true } : undefined) : [];
+  // 27/12 (utilisateur) : rien avant le 1er janvier (la liste cite les nouveaux roles, gardes secrets jusqu'a la sortie)
+  const succesOuverts = () => !!window.SusSucces && (SUCCES_APERCU || SusSucces.jourParis(new Date()) >= SusSucces.SAISON.debut);
+  const succesVisibles = uid => succesOuverts() && (LIES.has(uid) || SUCCES_APERCU);
+  function succesResume(list) {
+    const parR = SusSucces.RARETES.map(r => { const l = list.filter(a => a.rarete === r.id); return `<span class="sc-pill" style="--rc:${r.couleur}">${esc(r.nom)} ${l.filter(a => a.fait).length}/${l.length}</span>`; }).join("");
+    return `<div class="sc-resume"><div class="sc-total"><b>${list.filter(a => a.fait).length}</b><span>/ ${list.length} succès</span></div><div class="sc-pills">${parR}</div></div>`;
+  }
+  function succesHtml(uid) {
+    const list = succesDe(uid);
+    const avant = !SUCCES_APERCU && SusSucces.jourParis(new Date()) < SusSucces.SAISON.debut;
+    const fini = SusSucces.jourParis(new Date()) > SusSucces.SAISON.fin;
+    const note = SUCCES_APERCU ? "Aperçu : calculé sur toutes les parties enregistrées (pendant la saison, seules les parties de janvier comptent)."
+      : avant ? "Les succès de la Saison 1 se débloquent du 1er au 31 janvier, en partie classée comme en amicale. Rendez-vous le 1er janvier !"
+      : fini ? "La Saison 1 est terminée : les succès ne se débloquent plus. Ceux qui sont gagnés restent en souvenir."
+      : "Saison 1 · Grand Froid : du 1er au 31 janvier, en partie classée comme en amicale. Les succès se calculent tout seuls à partir des parties.";
+    const recomp = a => a.rarete === "epique" ? "Titre « " + a.titre + " »" : a.id === "maitre-du-grand-froid" ? "Bannière exclusive + titre unique" : a.rarete === "legendaire" ? "Bannière animée exclusive" : "";
+    return `${succesResume(list)}<div class="note-line" style="margin-top:8px">${esc(note)}</div>
+      ${SusSucces.RARETES.map(r => `<h3 style="color:${r.couleur}">${esc(r.nom)}s</h3><div class="sc-grid">${list.filter(a => a.rarete === r.id).map(a => {
+        const pct = Math.round(100 * a.valeur / Math.max(1, a.objectif));
+        return `<div class="sc-card${a.fait ? " fait" : ""}" style="--rc:${r.couleur}">
+          <div class="sc-top"><span class="sc-ico" aria-hidden="true">${a.fait ? "✦" : "❄"}</span><b>${esc(a.nom)}</b></div>
+          <div class="sc-txt">${esc(a.texte)}</div>
+          ${recomp(a) ? `<div class="sc-rec">Récompense : ${esc(recomp(a))}</div>` : ""}
+          <div class="sc-bar"><i style="width:${pct}%"></i></div>
+          <div class="sc-val">${a.fait ? "Débloqué" : `${a.valeur} / ${a.objectif}`}</div></div>`;
+      }).join("")}</div>`).join("")}`;
+  }
+  // ---------------------------------------------------------------- 1.0 : bannieres de profil de la saison 1 (partage/bannieres.js)
+  // Tout le monde peut en avoir une : Aurore (une partie de la saison), rang final et champions (fin de saison), legendaires
+  // (succes, joueurs lies). Les joueurs lies la choisissent dans « Mon joueur » ; sinon, la plus rare s'affiche toute seule.
+  // ?bannieres=apercu : comme si la saison etait finie, sur les parties et le classement actuels (pour tester avant janvier).
+  const BAN_APERCU = /[?&]bannieres=apercu(&|$)/.test(location.search);
+  let BANNIERES = {}; // uid -> banniere choisie (joueurs lies), venue de /donnees
+  let banInst = null, banJeton = 0;
+  function banStop() { banJeton++; if (banInst) { try { banInst.detruire(); } catch (e) { /* deja retiree */ } banInst = null; } }
+  function bannieresDe(uid) {
+    const p = S && S.byUid.get(uid);
+    if (!window.SusBannieres || !window.SusSucces || !p) return new Set();
+    const B = SusBannieres;
+    const fini = BAN_APERCU || SusSucces.jourParis(new Date()) > B.SAISON.fin;
+    const cle = BAN_APERCU ? currentSeason() : seasonKey(B.SAISON.milieu);
+    return B.debloquees({
+      joue: p.history.some(h => BAN_APERCU || SusSucces.dansSaison(h.g)),
+      lie: LIES.has(uid) || BAN_APERCU, jour: BAN_APERCU ? B.SAISON.fin : SusSucces.jourParis(new Date()),
+      succes: LIES.has(uid) || BAN_APERCU ? SusSucces.calculer(ALL, uid, BAN_APERCU ? { tout: true } : undefined) : null,
+      final: fini ? B.finalDe(seasonFor(cle), uid) : null,
+      saisonFinie: fini,
+    });
+  }
+  const banAffichee = uid => window.SusBannieres ? SusBannieres.choisir(bannieresDe(uid), BANNIERES[uid]) : null;
+  /** Textes poses sur la banniere : pseudo, titre equipe, rang de la saison en cours, rang de la saison passee. */
+  function banOpts(uid) {
+    const p = S.byUid.get(uid), cur = currentSeason();
+    const sp = seasonFor(cur).find(x => x.uid === uid);
+    const avant = [...SEASONS.keys()].filter(k => k < cur && ["saison", "mois"].includes(SusRanked.seasonInfo(k).type)).sort();
+    const kp = avant[avant.length - 1];
+    const pp = kp ? seasonFor(kp).find(x => x.uid === uid && x.placed) : null;
+    return {
+      pseudo: p ? p.name : "?", titre: TITRES[uid] || "", couleur: p ? p.fav.hex : "#888",
+      rang: sp && sp.placed ? { nom: sp.rank.name, pts: sp.pts + " pts" } : null,
+      passe: pp ? { saison: SusRanked.seasonInfo(kp).type === "mois" ? "Bêta" : SusRanked.seasonInfo(kp).nom, nom: pp.rank.name } : null,
+    };
+  }
+  async function banMonter(el, id, opts) {
+    banStop();
+    const jeton = banJeton;
+    try {
+      const inst = await SusBannieres.monter(el, id, opts);
+      if (jeton !== banJeton) { if (inst) inst.detruire(); return; }
+      banInst = inst;
+    } catch (e) { console.warn("bannière :", e.message); el.innerHTML = `<div class="ban-err">Bannière indisponible pour le moment.</div>`; }
+  }
+
   let sheetTab = "resume";
   const campBars = p => `
     ${barRow("Coéquipier", C.crew, p.camps["Coéquipier"].w, p.camps["Coéquipier"].g)}
@@ -412,6 +490,7 @@
     ${barRow("Neutre", C.neutral, p.camps["Neutre"].w, p.camps["Neutre"].g)}`;
   const streakTile = st => tile(st.cur ? pl(st.cur, "victoire", "victoires") : st.curLoss ? `<span class="loss">${pl(st.curLoss, "défaite", "défaites")}</span>` : "–", "série en cours");
   function showSheet(html) {
+    banStop(); // 1.0 : arrete l'animation de la banniere de la fiche precedente
     const modal = document.getElementById("modal");
     document.getElementById("sheet").classList.remove("small"); // fiche de role (17/12) : plus etroite
     document.getElementById("sheet").innerHTML = html;
@@ -477,6 +556,7 @@
           <td>${j.kills || 0}</td><td>${mortText(j)}</td><td>${tasksText(j)}</td></tr>`).join("")}
       </tbody></table></div>
       <div class="note-line">Ses ${recent.length} dernières parties, classées et amicales.${hasRanked ? " Les points ranked sont dans sa fiche ranked." : ""}</div>`;
+    else if (sheetTab === "succes" && succesVisibles(uid)) pane = `<div style="margin-top:14px">${succesHtml(uid)}</div>`;
     else pane = `
       <div class="tiles" style="margin-top:14px">
         ${tile(p.games, "parties")}${tile(fmtPct(p.winPct), "victoires")}${tile(p.kills, "kills")}
@@ -494,18 +574,24 @@
             <span>${p.duo ? who(p.duo.uid) + ` <span class="muted">· ${p.duo.w}/${p.duo.g} victoires</span>` : `<span class="muted">jamais imposteur à deux</span>`}</span></div>
         </div>
       </div>`;
+    const sousTitre = `Couleur préférée : ${esc(p.fav.name)} (${pl(p.fav.n, "partie", "parties")})${otherNames.length ? " · aussi appelé " + otherNames.map(esc).join(", ") : ""}`;
+    const boutons = `<span style="margin-left:auto;display:flex;gap:8px">${hasRanked ? `<button class="linkbtn" id="toRanked">Fiche ranked</button>` : ""}<button class="close" id="close" style="margin-left:0">Fermer</button></span>`;
+    const banId = banAffichee(uid); // 1.0 : banniere de profil (saison 1)
     showSheet(`
-      <header><span class="dot big" style="background:${esc(p.fav.hex)}"></span>
+      ${banId ? `<header class="ban-top"><h1 class="ban-h1">${esc(p.name)}</h1>${boutons}</header>
+        <div class="ban-zone" id="pban"></div><div class="sub ban-sub">${sousTitre}</div>`
+      : `<header><span class="dot big" style="background:${esc(p.fav.hex)}"></span>
         <div><h1 style="font-size:22px">${esc(p.name)}${titreJ(p.uid)}</h1>
-        <div class="sub">Couleur préférée : ${esc(p.fav.name)} (${pl(p.fav.n, "partie", "parties")})${otherNames.length ? " · aussi appelé " + otherNames.map(esc).join(", ") : ""}</div></div>
-        <span style="margin-left:auto;display:flex;gap:8px">${hasRanked ? `<button class="linkbtn" id="toRanked">Fiche ranked</button>` : ""}<button class="close" id="close" style="margin-left:0">Fermer</button></span></header>
-      ${viewSeg("stab", SHEET_TABS, sheetTab)}
+        <div class="sub">${sousTitre}</div></div>
+        ${boutons}</header>`}
+      ${viewSeg("stab", succesVisibles(uid) ? Object.assign({}, SHEET_TABS, { succes: { t: "Succès" } }) : SHEET_TABS, sheetTab)}
       <div class="pane">${pane}</div>`);
     bindSeg("stab", v => { sheetTab = v; openPlayer(uid, true); });
+    if (banId) banMonter(document.getElementById("pban"), banId, banOpts(uid));
     const tr = document.getElementById("toRanked");
     if (tr) tr.addEventListener("click", () => openRanked(uid));
   }
-  function closeModal() { document.getElementById("modal").classList.remove("open"); }
+  function closeModal() { banStop(); document.getElementById("modal").classList.remove("open"); }
   document.getElementById("modal").addEventListener("click", e => { if (e.target.id === "modal") closeModal(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 
@@ -552,27 +638,34 @@
       return Object.assign({}, rp, { name: sp.name, hex: sp.hex, pts: sp.pts, rank: sp.rank, placed: sp.placed, sgames: sp.games, avgPts: pts.avg, bestPts: pts.best });
     }).filter(Boolean);
   }
-  const RULES_HTML = () => `
+  // 27/12/2026 : valeurs lues dans le moteur (regles de la beta jusqu'au 31/12, puis de la saison 1)
+  const RULES_HTML = (RU = rulesAt(new Date().toISOString()), ns = n => (n < 0 ? "−" + -n : "+" + n)) => `
         <div class="card"><h2>Comment on gagne des points</h2>
           <div class="note">Seules les parties CLASSÉES comptent (réglage du host). Les points peuvent être négatifs (rang Cuivre). Classé après ${PLACEMENT} parties.</div>
-          <div class="row"><span>Victoire en coéquipier</span><span class="win">+15</span></div>
-          <div class="row"><span>Victoire en imposteur / couple</span><span class="win">+30</span></div>
-          <div class="row"><span>Victoire solo</span><span class="win">+50</span></div>
-          <div class="row"><span>Victoire neutre (objectif rempli)</span><span class="win">+20</span></div>
+          <div class="row"><span>Victoire en coéquipier</span><span class="win">${ns(RU.win["Coéquipier"])}</span></div>
+          <div class="row"><span>Victoire en imposteur / couple</span><span class="win">${ns(RU.win["Imposteur"])}</span></div>
+          <div class="row"><span>Victoire solo</span><span class="win">${ns(RU.win["Solo"])}</span></div>
+          <div class="row"><span>Victoire neutre (objectif rempli)</span><span class="win">${ns(RU.win["Neutre"])}</span></div>
           <div class="row"><span>Victoire alors qu'il est mort</span><span class="win">moitié</span></div>
-          <div class="row"><span>Défaite en coéquipier</span><span class="loss">−10</span></div>
-          <div class="row"><span>Défaite (imposteur, solo, neutre, couple)</span><span class="loss">−6</span></div>
+          <div class="row"><span>Défaite en coéquipier</span><span class="loss">${ns(RU.loss["Coéquipier"])}</span></div>
+          ${RU.loss["Solo"] === RU.loss["Imposteur"]
+            ? `<div class="row"><span>Défaite (imposteur, solo, neutre, couple)</span><span class="loss">${ns(RU.loss["Imposteur"])}</span></div>`
+            : `<div class="row"><span>Défaite en imposteur / couple</span><span class="loss">${ns(RU.loss["Imposteur"])}</span></div>
+          <div class="row"><span>Défaite en solo / neutre</span><span class="loss">${ns(RU.loss["Solo"])}</span></div>`}
           <div class="row"><span>Tué au 1er tour (avant la 1re réunion) et défaite</span><span>aucune perte</span></div>
           <div class="row"><span>Par kill</span><span class="win">+3</span></div>
           <div class="row"><span>Par bon vote / vote sur un innocent (coéquipier)</span><span>+2 / −2</span></div>
           <div class="row"><span>La moitié de ses tâches finies</span><span class="win">+5</span></div>
           <div class="row"><span>Toutes ses tâches finies (en plus)</span><span class="win">+5</span></div>
           <div class="row"><span>Vivant à la fin</span><span class="win">+2</span></div>
+          ${RU.objectif ? `<div class="row"><span>Solo / neutre : défaite mais la moitié de son objectif remplie (Joueur de flûte, Tango, Vautour, Yéti, Collectionneur, Parieur)</span><span class="win">+${RU.objectif}</span></div>` : ""}
           <div class="row"><span>Jugement réussi / raté (Juge)</span><span>+4 / −2</span></div>
           <div class="row"><span>Quitter la partie</span><span class="loss">−10</span></div>
-          <div class="row"><span>Coût de lancement : Platine / Diamant / Maître et plus</span><span class="loss">−10 / −15 / −20</span></div>
+          ${RU.cost["Maître"] === RU.cost["Grand Maître"]
+            ? `<div class="row"><span>Coût de lancement : Platine / Diamant / Maître et plus</span><span class="loss">−${RU.cost["Platine"]} / −${RU.cost["Diamant"]} / −${RU.cost["Maître"]}</span></div>`
+            : `<div class="row"><span>Coût de lancement : Platine / Diamant / Maître / Grand Maître et plus</span><span class="loss">−${RU.cost["Platine"]} / −${RU.cost["Diamant"]} / −${RU.cost["Maître"]} / −${RU.cost["Grand Maître"]}</span></div>`}
           <h3>Multiplicateurs (sur le total de la partie)</h3>
-          <div class="row"><span>Série de victoires : 2 / 3 / 5 / 10 et plus</span><span class="win">×1,2 / ×1,5 / ×2 / ×5</span></div>
+          <div class="row"><span>Série de victoires : 2 / 3 / 5 / 10 et plus</span><span class="win">×1,2 / ×1,5 / ×2 / ×${RU.serie10}</span></div>
           <div class="row"><span>Série de défaites, à partir du rang Or : 3 / 5 défaites de suite et plus</span><span class="loss">perte ×1,5 / ×2</span></div>
           <div class="row"><span>Mauvaise partie : imposteur sans kill, coéquipier sans tâche ou qui ne vote que des innocents, solo / neutre éjecté au 1er tour</span><span class="loss">perte ×2</span></div>
           <div class="note">Tué au 1er tour : la partie ne casse pas ta série de victoires et ne compte pas dans une série de défaites.</div>
@@ -886,6 +979,19 @@
     main.querySelectorAll(".game > button").forEach(b => b.addEventListener("click", () => b.parentElement.classList.toggle("open")));
   }
 
+  // ---------------------------------------------------------------- 1.0 : saison 1 « Grand Froid » (3 nouveaux rôles)
+  // Visibles dans le guide à partir du 1er janvier 2027 (heure de Paris), ou avec ?hiver=1 pour l'aperçu.
+  const SAISON1 = (() => {
+    if (/[?&]hiver=1(&|$)/.test(location.search)) return true;
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) >= "2027-01-01"; }
+    catch (e) { return new Date().toISOString().slice(0, 10) >= "2027-01-01"; }
+  })();
+  const S1_ROLES = {
+    crew: ["Bonhomme de neige", "La première attaque contre lui échoue (kill, morsure du Vampire ou dévoration du Yéti, mais pas l'explosion du Kamikaze) : seul son attaquant voit un bouclier. Mais il fond : un peu plus tard, au hasard entre 10 et 15 secondes, il devient plus lent (20 % de vitesse en moins) jusqu'à la fin de la partie et reçoit un message. Ce délai empêche de deviner qui était à côté de lui au moment de l'attaque. La deuxième attaque le tue normalement.", true],
+    solo: ["Yéti", "Pour le jeu, il est Ingénieur : il peut utiliser les bouches d'aération. Quand il SORT d'une bouche, il dévore le joueur le plus proche à portée (longue portée, sans mur entre eux, jamais un imposteur) : la victime disparaît dans la neige et son corps ne peut pas être trouvé. Une dévoration toutes les 30 secondes (la première après 15 secondes). À 3 joueurs dévorés, il gagne seul. S'il est éjecté, ou si un autre camp gagne avant (par exemple quand tous les imposteurs sont morts), il perd. La Tempête de neige et le Souffle polaire ne lui font rien. Pour la victoire des imposteurs, il compte comme un joueur à éliminer.", true],
+    imp: ["Souffle polaire", "Une fois par manche, quand il ENTRE dans une bouche d'aération, il lance un souffle polaire : pendant 8 secondes, tous les joueurs qui ne sont pas imposteurs voient beaucoup moins loin (25 % de leur vision) et avancent 15 % moins vite. Personne n'est prévenu. Le Yéti n'est pas touché. L'effet s'ajoute à la Tempête de neige et au sabotage des lumières.", true],
+  };
+
   // ---------------------------------------------------------------- onglet Rôles (17/12) : chaque rôle en bref, SANS les réglages
   // (pas de chiffres : le host peut tout régler ; les valeurs sont dans le menu F8 du mod)
   const GUIDE = [
@@ -930,6 +1036,7 @@
       ["Pingouin", "Son premier appui sur Tuer enlève sa cible : elle est collée à lui et le suit partout, à la vue de tous. Il réappuie sur Tuer pour la tuer où il veut, quand il veut (sans attendre). S'il attend trop, elle meurt d'elle-même ; si une réunion commence avant, elle est relâchée vivante."],
     ]},
   ];
+  if (SAISON1) for (const g of GUIDE) if (S1_ROLES[g.id]) g.roles.unshift(S1_ROLES[g.id]); // 1.0 : en tête de leur camp
   /** Description d'un role du guide (sondage des roles, 21/12/2026). Le Juge est un role du jeu, pas du mod. */
   const aideRole = nom => { if (nom === "Juge") return "Rôle d'Among Us (réglé dans les options du jeu, pas par le mod)."; for (const g of GUIDE) for (const [n, d] of g.roles) if (n === nom) return d; return ""; };
   const MODIFIERS = [
@@ -1023,6 +1130,13 @@
       ["Coms : son cooldown de kill repart", "oui", OUI_NON], ["Cooldown juste après ses coms", "0 s (il peut tuer tout de suite)", "de 0 à 30 s"],
       ["Réacteur : les lumières baissent petit à petit", "oui", OUI_NON]],
     "Vampire": [["Mort de la victime après la morsure", "10 s", "de 3 à 30 s"]],
+    // 1.0 : saison 1 « Grand Froid »
+    "Bonhomme de neige": [["Vitesse perdue quand il fond", "20 %", "de 5 à 50 %"], ["Ralenti après l'attaque : au plus tôt", "10 s", "de 0 à 60 s"],
+      ["Ralenti après l'attaque : au plus tard", "15 s", "de 0 à 60 s"]],
+    "Souffle polaire": [["Durée du souffle", "8 s", "de 3 à 20 s"], ["Vision des joueurs touchés", "25 % de la normale", "de 10 à 90 %"],
+      ["Vitesse des joueurs touchés", "85 % de la normale", "de 50 à 100 %"]],
+    "Yéti": [["Dévorations pour gagner", "3", "de 1 à 6"], ["Première dévoration après", "15 s", "de 0 à 60 s"], ["Délai entre deux dévorations", "30 s", "de 10 à 120 s"],
+      ["Portée de dévoration", "2,5 (longue)", "de 1 à 4 (kill courte 1, moyenne 1,8, longue 2,5)"]],
     "Grimeur": [["Corps impossible à signaler pendant", "10 s", "de 0 à 30 s"], ["Grimer un joueur par vote", "oui, une fois par partie", "de 0 à 5 fois"], ["Durée du grimage", "jusqu'à la fin de la réunion suivante", "jusqu'à 3 réunions"],
       ["Son allié passe aussi pour un coéquipier (Voyante, Montreur d'ours)", "50 %", "de 0 à 100 % (tant que le Grimeur est en vie)"],
       ["Kill caché à l'Enquêteur de génie (ni cadavre, ni suspects)", "50 %", "de 0 à 100 %"]],
@@ -1033,6 +1147,8 @@
   const ROLE_NOTES = {
     "Maire": "Il existe aussi un rôle « Maire dès le début », tiré comme les autres rôles (désactivé par défaut) : ces parties-là, pas d'élection.",
     "Petite fille": "Jamais donnée au host (le jeu ne permet pas de lui montrer les votes).",
+    "Yéti": "Le temps passé dans les bouches d'aération et le délai entre deux passages sont ceux des Ingénieurs, réglés dans les options du jeu.",
+    "Souffle polaire": "Une fois par manche = une fois entre deux réunions. Si la vision baisse déjà (sabotage des lumières), le souffle la baisse encore.",
     "Pingouin": "Son 2e appui sur Tuer doit venir au moins 2 secondes après le premier (limite de BetterVanilla).",
   };
   function openRoleSheet(campId, name) {
@@ -1069,10 +1185,13 @@
         les <b>solos</b> (qui gagnent seuls) et les <b>neutres</b> (qui gagnent en plus des gagnants). Pas besoin d'installer quoi que ce soit : tout passe par le host.
         Les temps, nombres et pourcentages de chaque rôle sont réglés par le host ; en partie, tape <b>/info</b> suivi du nom du rôle pour avoir le détail.</p>
       </div>
+      ${SAISON1 ? `<div class="card s1-card" style="margin-top:14px"><h2>Saison 1 · Grand Froid : 3 nouveaux rôles</h2>
+        <p style="margin:0">Un rôle par camp pour l'hiver : le <b>Bonhomme de neige</b> (coéquipier), le <b>Souffle polaire</b> (imposteur) et le <b>Yéti</b> (solo).
+        Ils sont en tête de leur camp ci-dessous, avec l'étiquette « Nouveau ». Pendant la saison, la <b>Tempête de neige</b> et le modificateur <b>Inuit</b> sont aussi de la partie.</p></div>` : ""}
       <div class="guide-nav" style="margin-top:14px">${GUIDE.map(c => `<a href="#g-${c.id}">${esc(c.title)}</a>`).join("")}</div>
       ${GUIDE.map(c => `<h2 id="g-${c.id}" style="color:${c.color}">${esc(c.title)}</h2><div class="camp-intro">${esc(c.intro)}</div>
-        <div class="guide-roles">${c.roles.map(([n, t]) => `<button class="role" style="--c:${c.color}" data-camp="${c.id}" data-role="${esc(n)}">
-          <b>${esc(n)}</b><span class="txt">${esc(t)}</span><span class="more">Voir les réglages ›</span></button>`).join("")}</div>`).join("")}`;
+        <div class="guide-roles">${c.roles.map(([n, t, nv]) => `<button class="role" style="--c:${c.color}" data-camp="${c.id}" data-role="${esc(n)}">
+          <b>${esc(n)}${nv ? ` <span class="role-new">Nouveau · Saison 1</span>` : ""}</b><span class="txt">${esc(t)}</span><span class="more">Voir les réglages ›</span></button>`).join("")}</div>`).join("")}`;
     bindGuideNav();
     main.querySelectorAll("button.role").forEach(b => b.addEventListener("click", () => openRoleSheet(b.dataset.camp, b.dataset.role)));
   }
@@ -1080,6 +1199,7 @@
   let ROTATION = [];
   // Titres de lobby (25/12/2026) : uid -> titre EQUIPE des joueurs lies (public). Affiche a cote du pseudo.
   let TITRES = {};
+  let LIES = new Set(); // 1.0 : joueurs lies (leurs succes de saison sont visibles sur leur profil)
   const titreJ = uid => TITRES[uid] ? `<span class="titre-j">${esc(TITRES[uid])}</span>` : "";
   const jolieSection = s => s.replace(/^Role/, "").replace(/^Mod(?=[A-Z])/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
   function rotationHtml() {
@@ -1350,7 +1470,7 @@
   // ---------------------------------------------------------------- inventaire (titres et couleurs de lobby, 25/12/2026)
   // Titre choisi parmi l'inventaire (pas de texte libre) + couleur du pseudo = rang de la saison passee (se gagne en jouant).
   // Les deux s'affichent dans les lobbys SusMod, avant le lancement de la partie ; le titre equipe est aussi public sur le site.
-  const ORIGINES_TITRE = { beta: "Bêta", admin: "Donné par l'admin", saison: "Récompense de saison", evenement: "Événement" };
+  const ORIGINES_TITRE = { beta: "Bêta", admin: "Donné par l'admin", saison: "Récompense de saison", evenement: "Événement", succes: "Succès de saison" };
   function apercuLobby(nom, titre, couleur) {
     return `<div class="inv-apercu" aria-label="Aperçu dans le lobby">
         <div class="inv-apercu-lbl">Dans le lobby</div>
@@ -1362,8 +1482,9 @@
     if (!box) return;
     let d;
     try { d = await APP.inventaire(); }
-    catch (e) { box.innerHTML = `<h3>Inventaire</h3><p class="muted">${esc(e.message)}</p>`; return; }
+    catch (e) { box.innerHTML = `<h3>Inventaire</h3><p class="muted">${esc(e.message)}</p>`; rendreBannieres(j, null); return; }
     if (!document.body.contains(box)) return; // panneau ferme entre-temps
+    rendreBannieres(j, d.banniere); // 1.0
     const p = S && S.byUid.get(j.uid);
     const nom = p ? p.name : (j.nom || "Joueur");
     const actuel = d.titres.find(t => t.id === d.equipe);
@@ -1387,7 +1508,11 @@
       ${d.titres.length ? `<div class="inv-cartes">${cartes}</div>
         ${d.equipe ? `<button class="btn btn-ghost inv-btn" data-titre="" style="margin-top:10px">N'afficher aucun titre</button>` : ""}`
         : `<p class="muted">Aucun titre pour le moment. Joue en Ranked et participe aux événements pour en débloquer.</p>`}
-      ${betaInfo}`;
+      ${betaInfo}
+      ${succesOuverts() ? `<div class="inv-lbl" style="margin-top:18px">Succès de la saison</div>${succesResume(succesDe(j.uid))}
+        <button class="btn btn-ghost" id="inv-succes" style="margin-top:10px">Voir mes succès</button>` : ""}`;
+    const bs = document.getElementById("inv-succes");
+    if (bs) bs.addEventListener("click", () => { LIES.add(j.uid); sheetTab = "succes"; openPlayer(j.uid, true); });
     box.querySelectorAll(".inv-btn").forEach(b => b.addEventListener("click", async () => {
       box.querySelectorAll(".inv-btn").forEach(x => { x.disabled = true; });
       try { await APP.equiper(b.dataset.titre || null); authMsg(b.dataset.titre ? "Titre équipé. Il apparaîtra au prochain lobby." : "Aucun titre affiché.", true); }
@@ -1396,12 +1521,62 @@
     }));
   }
 
+  // ---------------------------------------------------------------- 1.0 : choix de la banniere (« Mon joueur »)
+  let banVue = null; // banniere montree dans l'apercu (debloquee ou non : on peut regarder celles a gagner)
+  function rendreBannieres(j, info) {
+    const box = document.getElementById("ban-sec");
+    if (!box || !window.SusBannieres) return;
+    const B = SusBannieres;
+    // liste du serveur (fait foi pour le choix) + calcul local (identique ; utile pour l'apercu avant la saison)
+    const debl = new Set([...(info && Array.isArray(info.debloquees) ? info.debloquees.filter(id => B.PAR_ID.has(id)) : []), ...bannieresDe(j.uid)]);
+    const choisie = info && "choisie" in info ? info.choisie : (BANNIERES[j.uid] || null);
+    const affichee = B.choisir(debl, choisie);
+    if (!banVue || !B.PAR_ID.has(banVue)) banVue = affichee || "aurore";
+    const avant = !BAN_APERCU && window.SusSucces && SusSucces.jourParis(new Date()) < B.SAISON.debut;
+    const vue = B.PAR_ID.get(banVue), vueOk = debl.has(banVue);
+    const etat = id => id === affichee ? `<span class="ban-etat on">${choisie ? "Affichée" : "Affichée (auto)"}</span>`
+      : debl.has(id) ? `<span class="ban-etat ok">Débloquée</span>` : `<span class="ban-etat">À gagner</span>`;
+    const groupes = ["evenement", "saison", "legendaire", "champion", "rang"].map(t => {
+      const l = B.CATALOGUE.filter(b => b.type === t);
+      return `<div class="ban-gr"><div class="ban-gr-t" style="--bc:${B.TYPES[t].couleur}">${esc(B.TYPES[t].nom)}${t === "saison" || t === "evenement" ? "" : ` <span class="muted">${l.filter(b => debl.has(b.id)).length}/${l.length}</span>`}</div>
+        <div class="ban-cartes">${l.map(b => `<button class="ban-carte${b.id === banVue ? " vue" : ""}${debl.has(b.id) ? "" : " lock"}" data-ban="${esc(b.id)}" style="--bc:${B.TYPES[b.type].couleur}">
+          <b>${debl.has(b.id) ? "" : `<span aria-hidden="true">🔒 </span>`}${esc(b.nom)}</b><span class="ban-txt">${esc(b.texte)}</span>${etat(b.id)}</button>`).join("")}</div></div>`;
+    }).join("");
+    box.innerHTML = `<h3>Ma bannière</h3>
+      <div class="ban-zone" id="ban-apercu"></div>
+      <div class="ban-legende"><b>${esc(vue.nom)}</b> · ${vueOk ? (banVue === affichee ? "affichée sur ton profil" : "débloquée") : "pas encore débloquée : " + esc(vue.texte.charAt(0).toLowerCase() + vue.texte.slice(1))}</div>
+      <div class="ban-actions">
+        ${vueOk && banVue !== affichee ? `<button class="btn btn-gold" id="ban-equiper">Afficher cette bannière</button>` : ""}
+        ${choisie ? `<button class="btn btn-ghost" id="ban-auto">Choix automatique (la plus rare)</button>` : ""}
+      </div>
+      <p class="muted inv-note">${avant
+        ? "Les bannières de la Saison 1 se débloquent à partir du 1er janvier (et le Nouvel An, offert, dès le 31 décembre) : l'Aurore dès ta première partie, les légendaires avec les succès, les rangs et les champions à la fin de la saison (31 janvier). Tu peux déjà toutes les regarder."
+        : "Ta bannière s'affiche en haut de ton profil du site, pour tout le monde. Les rangs et les champions se gagnent à la fin de la saison (rang final)."}</p>
+      ${groupes}`;
+    banMonter(document.getElementById("ban-apercu"), banVue, Object.assign(banOpts(j.uid), S && S.byUid.get(j.uid) ? {} : { pseudo: j.nom || "Joueur" }));
+    box.querySelectorAll(".ban-carte").forEach(c => c.addEventListener("click", () => { banVue = c.dataset.ban; rendreBannieres(j, Object.assign({}, info, { choisie })); }));
+    const envoyer = async id => {
+      box.querySelectorAll(".ban-actions button").forEach(x => { x.disabled = true; });
+      try {
+        const r = await APP.equiperBanniere(id);
+        if (r && "choisie" in r) { if (r.choisie) BANNIERES[j.uid] = r.choisie; else delete BANNIERES[j.uid]; }
+        authMsg(id ? "Bannière affichée sur ton profil." : "Choix automatique : ta bannière la plus rare s'affiche.", true);
+        rendreBannieres(j, Object.assign({}, info, { choisie: r && "choisie" in r ? r.choisie : id }));
+      } catch (e) { authMsg(e.message); box.querySelectorAll(".ban-actions button").forEach(x => { x.disabled = false; }); }
+    };
+    const be = document.getElementById("ban-equiper"), ba = document.getElementById("ban-auto");
+    if (be) be.addEventListener("click", () => envoyer(banVue));
+    if (ba) ba.addEventListener("click", () => envoyer(null));
+  }
+
   function openMonJoueur() {
     const j = APP && APP.joueur();
     if (!j) { openLier(); return; }
+    banVue = null;
     showSheet(`${sheetHead("Mon joueur")}
       <section class="acc-sec" style="border-top:0;margin-top:6px;padding-top:6px">${blocJoueur(j)}</section>
       <section class="acc-sec" id="inv"><h3>Inventaire</h3><p class="muted">Chargement…</p></section>
+      ${window.SusBannieres && (BAN_APERCU || SusBannieres.NOUVEL_AN <= SusSucces.jourParis(new Date())) ? `<section class="acc-sec" id="ban-sec"><h3>Ma bannière</h3><p class="muted">Chargement…</p></section>` : ""}
       <p class="auth-msg" id="auth-msg" role="status"></p>
       <section class="acc-sec acc-bas">
         <button class="btn btn-ghost" id="acc-delier">Délier cet appareil</button>
@@ -1488,6 +1663,8 @@
         if (SusRanked.setAdjustments) SusRanked.setAdjustments(d.ajustements); // 25/12/2026 : points bonus de l'admin
         setPatchNotes(d.patchNotes);
         TITRES = d.titres && typeof d.titres === "object" ? d.titres : {};
+        LIES = new Set(Array.isArray(d.lies) ? d.lies.filter(u => typeof u === "string") : []);
+        BANNIERES = d.bannieres && typeof d.bannieres === "object" ? d.bannieres : {}; // 1.0 : bannieres choisies
         ROTATION = Array.isArray(d.rotation) ? d.rotation.filter(p => p && /^[ABC]$/.test(p.lettre)) : [];
         const pill = document.getElementById("season-pill");
         if (pill) pill.textContent = seasonTag(currentSeason());

@@ -305,8 +305,8 @@
         <div class="err" id="t-don-err"></div><div class="ok-msg" id="t-don-ok"></div></div>
 
       <div class="adm-card"><h3>Créer un titre</h3>
-        <div class="adm-meta">16 caractères au plus (le pseudo est coupé dans le jeu s'il est trop long), sans | &lt; &gt;. Ordre : petit nombre = affiché en premier dans l'inventaire.</div>
-        <div class="form-row"><input id="t-nom" placeholder="Nom du titre (ex. Champion S1)" maxlength="16">
+        <div class="adm-meta">24 caractères au plus (le pseudo est coupé dans le jeu s'il est trop long), sans | &lt; &gt;. Ordre : petit nombre = affiché en premier dans l'inventaire.</div>
+        <div class="form-row"><input id="t-nom" placeholder="Nom du titre (ex. Champion S1)" maxlength="24">
           <input id="t-desc" placeholder="Description (comment il s'obtient)" maxlength="140" style="flex:1;min-width:220px">
           <input id="t-ordre" type="number" min="0" max="10000" value="100" style="width:90px" aria-label="Ordre">
           <button class="btn btn-ghost" id="t-creer">Créer</button></div>
@@ -324,7 +324,7 @@
     }));
     main.querySelectorAll("[data-modif]").forEach(b => b.addEventListener("click", async () => {
       const t = d.titres.find(x => x.id === ligne(b).dataset.id);
-      const nom = prompt("Nom du titre (16 caractères au plus) :", t.nom);
+      const nom = prompt("Nom du titre (24 caractères au plus) :", t.nom);
       if (nom === null) return;
       const description = prompt("Description :", t.description);
       if (description === null) return;

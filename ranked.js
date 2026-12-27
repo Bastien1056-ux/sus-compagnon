@@ -17,7 +17,7 @@
   "use strict";
 
   // ------------------------------------------------------------ nettoyage des parties
-  const IMP_MODS = ["Virus", "Déménageur", "Serial killer", "Blackout", "Vampire", "Grimeur", "Pingouin", "Kamikaze", "Montagnard"];
+  const IMP_MODS = ["Virus", "Déménageur", "Serial killer", "Blackout", "Vampire", "Grimeur", "Pingouin", "Kamikaze", "Montagnard", "Souffle polaire"]; // 1.0 : saison 1
 
   /** Anciennes parties : le role du mod de la partie PRECEDENTE pouvait rester colle a un joueur (corrige dans le mod 1.17.1). */
   function clean(j) {
@@ -205,7 +205,39 @@
 
   // Cout de lancement a partir de Platine. Grand Maitre (et donc Sus Legende) : meme cout que Maitre, en attendant une decision.
   const ENTRY_COST = { "Platine": 10, "Diamant": 15, "Maître": 20, "Grand Maître": 20 };
-  const streakMul = n => n >= 10 ? 5 : n >= 5 ? 2 : n >= 3 ? 1.5 : n >= 2 ? 1.2 : 1;
+  // 27/12/2026 : regles de la saison 1 (decision du host ; victoires 20 / 35 pour que Grand Maitre soit atteignable), pour les parties a partir du 1er janvier 2027 (heure de Paris).
+  // Les parties d'avant gardent les regles de la beta (WIN_PTS, LOSS_PTS, ENTRY_COST) : le classement de decembre ne change pas.
+  const S1_DEBUT = "2027-01-01";
+  const RULES_BETA = Object.freeze({ nom: "beta", win: WIN_PTS, loss: LOSS_PTS, cost: ENTRY_COST, serie10: 5 });
+  const RULES_S1 = Object.freeze({
+    nom: "saison1",
+    win: { "Coéquipier": 20, "Imposteur": 35, "Solo": 60, "Neutre": 30, "Couple": 35 },
+    loss: { "Coéquipier": -10, "Imposteur": -6, "Solo": -3, "Neutre": -3, "Couple": -6 },
+    cost: { "Platine": 4, "Diamant": 7, "Maître": 10, "Grand Maître": 13 }, // 27/12 : juste milieu entre volume de parties et taux de victoire
+    serie10: 3, // serie de 10 victoires et plus : x3 (beta : x5)
+    objectif: 10, // solo / neutre qui perd mais a rempli au moins la moitie de son objectif (voir objectiveProgress)
+  });
+  // Seuils de victoire des roles dans les prereglages Ranked de la saison 1 (les parties ne les envoient pas au site).
+  const OBJ_S1 = { "Tango": 90, "Vautour": 3, "Collectionneur": 4, "Parieur": 3, "Yéti": 3 };
+  /**
+   * Avancement (0 a 1) de l'objectif d'un role solo / neutre, ou null si le role n'a pas d'objectif mesurable
+   * (Bouffon, Ange dechu, Avocat, Cupidon, Survivant ; Task-man : deja recompense par les taches).
+   * Compteurs "obj" enregistres par le SusMod ; Yeti : ses devorations comptent comme des kills.
+   */
+  function objectiveProgress(j) {
+    if (j.camp !== "Solo" && j.camp !== "Neutre") return null;
+    const o = j.obj || {}, m = j.roleMod;
+    if (m === "Joueur de flûte") return o.aCharmer > 0 ? (o.charmes || 0) / o.aCharmer : null;
+    if (m === "Tango") return (o.danse || 0) / OBJ_S1.Tango;
+    if (m === "Vautour") return (o.manges || 0) / OBJ_S1.Vautour;
+    if (m === "Collectionneur") return (o.votesRecus || 0) / OBJ_S1.Collectionneur;
+    if (m === "Parieur") return (o.points || 0) / OBJ_S1.Parieur;
+    if (m === "Yéti") return (j.kills || 0) / OBJ_S1["Yéti"];
+    return null;
+  }
+  /** Regles de points d'une partie selon sa date. */
+  const rulesAt = iso => { const d = new Date(iso); return !isNaN(d) && parisDay(d) >= S1_DEBUT ? RULES_S1 : RULES_BETA; };
+  const streakMul = (n, top = 5) => n >= 10 ? top : n >= 5 ? 2 : n >= 3 ? 1.5 : n >= 2 ? 1.2 : 1; // top = multiplicateur a 10 victoires (regles)
   const lossMul = n => n >= 5 ? 2 : n >= 3 ? 1.5 : 1;          // defaites de suite (celle-ci comprise)
   const LOSS_STREAK_FROM = "Or";                                // la serie de defaites ne compte qu'a partir de ce rang
   /** Tue au 1er tour (avant la 1re reunion) : il ne perd jamais de points et ses series ne bougent pas. */
@@ -223,19 +255,20 @@
   }
 
   /**
-   * Points d'une partie classee pour un joueur. ctx = { before (points avant), winStreak, lossStreak (de suite, avant) }.
+   * Points d'une partie classee pour un joueur. ctx = { before (points avant), winStreak, lossStreak (de suite, avant), rules (rulesAt ; beta par defaut) }.
    * Total = victoire / defaite + bonus + cout de lancement, PUIS les multiplicateurs (series, mauvaise partie) sur ce total.
    * Tue au 1er tour et defaite : jamais de perte (total au moins 0).
    */
   function gamePoints(j, ctx) {
     const camp = j.amoureux ? "Couple" : (j.camp || "Coéquipier");
+    const RU = ctx.rules || RULES_BETA;
     const d = [];
     if (j.gagne) {
-      const w = WIN_PTS[camp] || 15;
+      const w = RU.win[camp] || 15;
       // 0.6.7 : le Kamikaze mort dans sa propre explosion ne perd pas la moitie de sa victoire
       const deadForWin = j.mort && j.mort.cause !== "explosion";
       d.push(deadForWin ? ["Victoire (mort : moitié)", Math.round(w / 2)] : ["Victoire (" + camp.toLowerCase() + ")", w]);
-    } else d.push(["Défaite", LOSS_PTS[camp] || -8]);
+    } else d.push(["Défaite", RU.loss[camp] || -8]);
     if (j.kills) d.push(["Kills", 3 * j.kills]);
     if (j.votes && j.camp === "Coéquipier" && !j.infecte && !j.amoureux) {
       const good = j.votes.bons || 0, bad = Math.max(0, (j.votes.joueurs || 0) - good);
@@ -249,8 +282,9 @@
     }
     if (!j.mort && !j.deco) d.push(["Vivant à la fin", 2]);
     if (j.juge && j.juge.essais) d.push(["Jugements", 4 * (j.juge.reussis || 0) - 2 * (j.juge.essais - (j.juge.reussis || 0))]);
+    if (RU.objectif && !j.gagne) { const p = objectiveProgress(j); if (p !== null && p >= 0.5) d.push(["Moitié de son objectif (" + j.roleMod + ")", RU.objectif]); }
     if (j.deco) d.push(["A quitté la partie", -10]);
-    const r = rankOf(ctx.before), cost = ENTRY_COST[r.name] || 0;
+    const r = rankOf(ctx.before), cost = RU.cost[r.name] || 0;
     if (cost) d.push(["Coût de lancement (" + r.name + ")", -cost]);
     let total = d.reduce((s, x) => s + x[1], 0);
     const mults = [];
@@ -258,7 +292,7 @@
       if (total < 0) d.push(["Tué au 1er tour : aucune perte", -total]);
       return { total: Math.max(0, Math.round(total)), detail: d, mults };
     }
-    if (j.gagne && total > 0) { const n = ctx.winStreak + 1, m = streakMul(n); if (m > 1) mults.push([`Série de ${n} victoires`, m]); }
+    if (j.gagne && total > 0) { const n = ctx.winStreak + 1, m = streakMul(n, RU.serie10); if (m > 1) mults.push([`Série de ${n} victoires`, m]); }
     if (total < 0) {
       const n = (ctx.lossStreak || 0) + 1, m = lossMul(n);
       if (!j.gagne && m > 1 && r.min >= RANKS.find(x => x.name === LOSS_STREAK_FROM).min) mults.push([`Série de ${n} défaites`, m]);
@@ -321,13 +355,13 @@
       applyAdjustments(g.date);
       applyNegResets(g.date);
       for (const j of g.joueurs) lastName.set(j.uid, { nom: j.nom, hex: j.hex });
-      const key = seasonKey(g.date);
+      const key = seasonKey(g.date), rules = rulesAt(g.date);
       let P = seasons.get(key);
       if (!P) { P = new Map(); seasons.set(key, P); }
       for (const j of g.joueurs) {
         let p = P.get(j.uid);
         if (!p) { p = { uid: j.uid, name: j.nom, hex: j.hex, pts: 0, games: 0, wins: 0, best: 0, last: null, winStreak: 0, lossStreak: 0 }; P.set(j.uid, p); }
-        const gp = gamePoints(j, { before: p.pts, winStreak: p.winStreak, lossStreak: p.lossStreak });
+        const gp = gamePoints(j, { before: p.pts, winStreak: p.winStreak, lossStreak: p.lossStreak, rules });
         results.set(g.id + "|" + j.uid, gp);
         gp.before = p.pts;
         p.pts += gp.total;
@@ -377,7 +411,7 @@
 
   root.SusRanked = Object.freeze({
     IMP_MODS, clean, prepare, sanitizeGame,
-    RANKS, LEGEND, LEGEND_TOP, LEGEND_MIN, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS,
+    RANKS, LEGEND, LEGEND_TOP, LEGEND_MIN, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS, S1_DEBUT, RULES_BETA, RULES_S1, rulesAt, objectiveProgress,
     rankOf, nextRank, seasonKey, setSeasons, adminSeasons, setAdjustments, adjustments, seasonInfo, parisDay, parisMidnight, shiftDay, streakMul, lossMul, t1Victim, badGame, gamePoints,
     computeAll, computeSeason, standings,
   });

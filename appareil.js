@@ -14,6 +14,7 @@
  *   delier()         oublie cet appareil (serveur + navigateur)
  *   inventaire()     -> { titres, equipe, couleur, saisonPassee, beta } (titres et couleurs de lobby, 25/12/2026)
  *   equiper(id)      equipe ce titre de l'inventaire (null = aucun titre)
+ *   equiperBanniere(id) affiche cette banniere de profil debloquee (null = choix automatique), 1.0
  *   onChange(f)      f() a chaque liaison / deliaison (evenement "sus-appareil" sur window)
  */
 (function () {
@@ -71,6 +72,7 @@
     },
     async inventaire() { return appel("inventaire", null, true); },
     async equiper(id) { return appel("equiper", { titre: id || null }, true); },
+    async equiperBanniere(id) { return appel("equiper_banniere", { banniere: id || null }, true); }, // 1.0 : banniere de profil
     onChange(f) { window.addEventListener("sus-appareil", f); },
   };
 })();

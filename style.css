@@ -495,3 +495,60 @@
 .inv-carte .inv-btn { white-space: nowrap; }
 /* Titre equipe a cote du pseudo (fiche joueur, classement, recherche) */
 .titre-j { display: inline-block; font: 600 11px Manrope, sans-serif; color: var(--gold2); border: 1px solid rgba(214, 180, 110, .35); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
+
+  /* 1.0 : saison 1 « Grand Froid » (guide) */
+  .role-new { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font: 700 10px/1.5 Manrope, sans-serif; letter-spacing: .06em;
+              text-transform: uppercase; color: #CFE6FF; background: rgba(110, 170, 255, .14); border: 1px solid rgba(140, 190, 255, .35); vertical-align: 2px; }
+  .s1-card { border-color: rgba(140, 190, 255, .35); background: linear-gradient(135deg, rgba(90, 150, 255, .10), rgba(80, 230, 190, .05)), var(--panel); }
+  .s1-card h2 { margin-top: 0; color: #CFE6FF; }
+
+  /* 1.0 : succes de la saison 1 (profil et Mon joueur) */
+  .sc-resume { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .sc-total b { font: 700 30px/1 Sora, sans-serif; color: #CFE6FF; } .sc-total span { margin-left: 6px; color: var(--muted); }
+  .sc-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sc-pill { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--rc); border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent);
+             background: color-mix(in srgb, var(--rc) 10%, transparent); }
+  .sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .sc-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 10px; opacity: .62; position: relative; }
+  .sc-card.fait { opacity: 1; border-color: color-mix(in srgb, var(--rc) 60%, transparent); box-shadow: 0 0 18px -8px var(--rc);
+                  background: linear-gradient(160deg, color-mix(in srgb, var(--rc) 12%, transparent), transparent 60%), var(--panel2); }
+  .sc-top { display: flex; align-items: center; gap: 8px; }
+  .sc-top b { font-family: Sora, sans-serif; font-size: 14px; }
+  .sc-ico { color: var(--rc); font-size: 15px; }
+  .sc-txt { color: var(--muted); font-size: 12.5px; margin: 6px 0 4px; line-height: 1.45; }
+  .sc-rec { font-size: 11.5px; color: var(--rc); margin-bottom: 4px; }
+  .sc-bar { height: 5px; border-radius: 99px; background: var(--line2); overflow: hidden; margin-top: 6px; }
+  .sc-bar i { display: block; height: 100%; background: var(--rc); border-radius: 99px; }
+  .sc-val { font-size: 11.5px; color: var(--faint); margin-top: 4px; text-align: right; }
+  .sc-card.fait .sc-val { color: var(--rc); font-weight: 700; }
+
+/* ---------------------------------------------------------------- 1.0 : bannieres de profil (saison 1) */
+.sheet header.ban-top { margin-bottom: 12px; }
+.ban-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ban-zone { width: 100%; }
+.ban-zone:empty { aspect-ratio: 2.3 / 1; border-radius: 16px; background: radial-gradient(ellipse at 50% 30%, #13213a, #070b14 70%); box-shadow: 0 0 0 1px var(--line2); }
+.ban-sub { margin-top: 10px; }
+.ban-err { aspect-ratio: 2.3 / 1; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--panel); color: var(--muted); font-size: 13px; }
+.ban-legende { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.ban-legende b { color: var(--text); font-family: Sora, system-ui, sans-serif; }
+.ban-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ban-actions:empty { display: none; }
+.ban-gr { margin-top: 16px; }
+.ban-gr-t { font: 700 13px Sora; color: var(--bc); margin-bottom: 8px; }
+.ban-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.ban-carte { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--bc);
+  border-radius: 10px; color: var(--text); font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.ban-carte:hover { background: color-mix(in srgb, var(--panel) 85%, var(--bc)); }
+.ban-carte:focus-visible { outline: 2px solid var(--bc); outline-offset: 2px; }
+.ban-carte.vue { border-color: var(--bc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bc) 40%, transparent); }
+.ban-carte.lock { opacity: .72; }
+.ban-carte b { font: 700 14px Sora; }
+.ban-txt { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.ban-etat { align-self: flex-start; margin-top: 2px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--muted); }
+.ban-etat.ok { color: #9FE3B0; background: rgba(80, 200, 120, .12); }
+.ban-etat.on { color: #F4E2B0; background: rgba(214, 180, 110, .16); }
+@media (max-width: 620px) {
+  .ban-zone:empty, .ban-err { aspect-ratio: 1.2 / 1; }
+  .ban-cartes { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 380px) { .ban-cartes { grid-template-columns: 1fr; } }
