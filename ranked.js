@@ -213,7 +213,7 @@
     nom: "saison1",
     win: { "Coéquipier": 20, "Imposteur": 35, "Solo": 60, "Neutre": 30, "Couple": 35 },
     loss: { "Coéquipier": -10, "Imposteur": -6, "Solo": -3, "Neutre": -3, "Couple": -6 },
-    cost: { "Platine": 4, "Diamant": 7, "Maître": 10, "Grand Maître": 13 }, // 27/12 : juste milieu entre volume de parties et taux de victoire
+    cost: { "Platine": 3, "Diamant": 5, "Maître": 7, "Grand Maître": 10 }, // 28/12 (decision du host) : 3 / 5 / 7 / 10 (avant : 4 / 7 / 10 / 13) ; Grand Maitre reste a 1800
     serie10: 3, // serie de 10 victoires et plus : x3 (beta : x5)
     objectif: 10, // solo / neutre qui perd mais a rempli au moins la moitie de son objectif (voir objectiveProgress)
   });
@@ -235,8 +235,10 @@
     if (m === "Yéti") return (j.kills || 0) / OBJ_S1["Yéti"];
     return null;
   }
+  // 28/12/2026 (decision du host) : les regles de la saison 1 s'appliquent aussi a TOUT decembre (le classement de la beta est recalcule).
+  const REGLES_S1_DEPUIS = "2026-12-01";
   /** Regles de points d'une partie selon sa date. */
-  const rulesAt = iso => { const d = new Date(iso); return !isNaN(d) && parisDay(d) >= S1_DEBUT ? RULES_S1 : RULES_BETA; };
+  const rulesAt = iso => { const d = new Date(iso); return !isNaN(d) && parisDay(d) >= REGLES_S1_DEPUIS ? RULES_S1 : RULES_BETA; };
   const streakMul = (n, top = 5) => n >= 10 ? top : n >= 5 ? 2 : n >= 3 ? 1.5 : n >= 2 ? 1.2 : 1; // top = multiplicateur a 10 victoires (regles)
   const lossMul = n => n >= 5 ? 2 : n >= 3 ? 1.5 : 1;          // defaites de suite (celle-ci comprise)
   const LOSS_STREAK_FROM = "Or";                                // la serie de defaites ne compte qu'a partir de ce rang
