@@ -435,6 +435,12 @@
   .sdg-cd span { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .sdg-cd b { font: 700 22px Sora, Manrope, sans-serif; color: #D6B46E; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
   .sdg-home .sdg-cd { display: flex; width: fit-content; margin: 8px 0 12px; }
+  .sdg-suite .kicker { margin-bottom: 10px; }
+  .sdg-suite-l { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+  .sdg-suite-l + .sdg-suite-l { border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+  .sdg-suite-l svg { color: var(--qc); flex: none; }
+  .sdg-suite-l p { margin: 0; color: var(--muted); }
+  .sdg-suite-l b { color: var(--text); }
   .sdg-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
   .sdg-ok { color: #3dbe8b; font-weight: 700; }
   .sdg-err { color: #ff6b78; font-weight: 700; }

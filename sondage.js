@@ -199,6 +199,11 @@
         <p>Merci aux <b>${res.votants}</b> votant${res.votants > 1 ? "s" : ""} ! Voici le top 3 des rôles du Ranked que vous aimez le plus… et le moins.</p>
         ${d.monVote ? `<div class="sdg-status"><span class="muted">Ton vote :</span>${monVoteTexte(d, d.monVote)}</div>` : ""}
       </section>
+      <section class="card sdg-suite">
+        <div class="kicker">Ce qui change pour la Saison 1 · Grand Froid</div>
+        <div class="sdg-suite-l" style="--qc:${Q.prefere.couleur}">${Q.prefere.icone}<p><b>Pingouin</b>, <b>Joueur de flûte</b> et <b>Cupidon</b> reviennent la saison prochaine.</p></div>
+        <div class="sdg-suite-l" style="--qc:${Q.deteste.couleur}">${Q.deteste.icone}<p>Le <b>Parieur</b> est retiré du Ranked, et le <b>Tango</b> sera très rare.</p></div>
+      </section>
       <div class="sdg-res">
         ${["prefere", "deteste"].map(q => {
           const t = d.sondage.questions.find(x => x.id === q);
