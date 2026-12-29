@@ -1310,8 +1310,9 @@
       <ol style="margin:18px 0 12px;padding-left:20px;line-height:1.6;color:var(--muted)">
         <li>Il faut Among Us sur PC, version <b style="color:var(--text)">Steam</b> ou <b style="color:var(--text)">Epic Games</b> (pas la version Microsoft Store / Xbox).</li>
         <li>Ouvre <b style="color:var(--text)">SusLauncher.exe</b>. Si Windows affiche « Windows a protégé votre ordinateur », clique sur <b style="color:var(--text)">Informations complémentaires</b> puis <b style="color:var(--text)">Exécuter quand même</b> : le launcher n'a pas de certificat payant.</li>
-        <li>Clique sur <b style="color:var(--text)">Installer</b> (BepInEx puis SusMod), puis sur <b style="color:var(--text)">Jouer</b>.</li>
-        <li>Pour que tes parties comptent au Ranked, demande ta <b style="color:var(--text)">clé de host</b> à l'admin et ajoute-la dans le launcher.</li>
+        <li>Clique sur <b style="color:var(--text)">Installer</b> (BepInEx puis SusMod). Tu as déjà BetterVanilla ? Aucun souci : SusMod s'installe à côté.</li>
+        <li>Sur la ligne <b style="color:var(--text)">Host</b>, choisis ton nom de host et clique sur <b style="color:var(--text)">Inscrire mon host</b> : ta clé est créée toute seule et tes parties comptent au Ranked.</li>
+        <li>Clique sur <b style="color:var(--text)">Jouer</b>.</li>
       </ol>
       <p class="muted" style="margin:0 0 10px">Les autres joueurs (téléphone, console, PC) n'ont besoin de rien : le jeu normal suffit, et Sus Compagnon pour suivre leur rang.</p>
       <p class="muted" style="margin:0;font-size:11px;opacity:.7">This mod is not affiliated with Among Us or Innersloth LLC, and the content contained therein is not endorsed or otherwise sponsored by Innersloth LLC. Portions of the materials contained herein are property of Innersloth LLC. © Innersloth LLC.</p>`);
