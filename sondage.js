@@ -178,8 +178,12 @@
     const res = d.resultats, total = res.reponses[q];
     const lignes = d.sondage.roles.map(r => ({ r, n: res[q][r.id] || 0 })).sort((a, b) => b.n - a.n || a.r.nom.localeCompare(b.r.nom, "fr"));
     let rang = 0, prec = null;
-    return lignes.map((l, i) => {
-      if (l.n !== prec) { rang = i + 1; prec = l.n; }
+    lignes.forEach((l, i) => { if (l.n !== prec) { rang = i + 1; prec = l.n; } l.rang = rang; });
+    // 29/12/2026 (host) : on ne montre que le podium (3 premiers, ex aequo du 3e compris, roles sans voix exclus)
+    const podium = lignes.filter(l => l.rang <= 3 && l.n > 0);
+    if (!podium.length) return `<div class="muted">Aucune voix.</div>`;
+    return podium.map(l => {
+      const rang = l.rang;
       const p = pct(l.n, total);
       return `<div class="sdg-line${rang <= 3 && l.n ? " top" : ""}">
         <span class="sdg-rk">${rang}</span>
@@ -192,13 +196,14 @@
     main.innerHTML = `<div class="sdg">
       <section class="card sdg-intro">
         <div class="kicker">Sondage terminé le ${esc(d.sondage.finTexte.replace(" inclus", ""))}</div>
-        <p>Merci aux <b>${res.votants}</b> votant${res.votants > 1 ? "s" : ""} ! Voici les rôles du Ranked que vous aimez le plus… et le moins.</p>
+        <p>Merci aux <b>${res.votants}</b> votant${res.votants > 1 ? "s" : ""} ! Voici le top 3 des rôles du Ranked que vous aimez le plus… et le moins.</p>
         ${d.monVote ? `<div class="sdg-status"><span class="muted">Ton vote :</span>${monVoteTexte(d, d.monVote)}</div>` : ""}
       </section>
       <div class="sdg-res">
         ${["prefere", "deteste"].map(q => {
           const t = d.sondage.questions.find(x => x.id === q);
-          return `<section class="card sdg-q" style="--qc:${Q[q].couleur}"><h2>${Q[q].icone}<span>${esc(t ? t.titre : q)}</span></h2>
+          const titre = q === "prefere" ? "Les 3 rôles les plus aimés" : "Les 3 rôles les moins aimés";
+          return `<section class="card sdg-q" style="--qc:${Q[q].couleur}"><h2>${Q[q].icone}<span>${titre}</span></h2>
             <div class="muted small" style="margin:-4px 0 12px">${res.reponses[q]} réponse${res.reponses[q] > 1 ? "s" : ""}</div>${classement(d, q)}</section>`;
         }).join("")}
       </div>
