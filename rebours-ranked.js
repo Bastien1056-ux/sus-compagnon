@@ -1,12 +1,12 @@
 /*
  * Sus Compagnon - bandeau "compte a rebours" du Ranked (29/12/2026, demande du host).
- * Fin du Ranked de la saison beta le 30/12/2026 a 23:29 (Paris), puis pause jusqu'a la Saison 1 (01/01/2027 00:00 Paris).
+ * Fin du Ranked de la saison beta le 31/12/2026 a 00:00 (Paris), puis pause jusqu'a la Saison 1 (01/01/2027 00:00 Paris).
  * (La regle "lancee avant la fin = elle compte" est appliquee par le serveur, fonction envoyer-partie.)
  * Fichier separe d'app.js : se place tout seul entre les onglets et l'en-tete de page, disparait apres le debut de la Saison 1.
  */
 (function () {
   "use strict";
-  const FIN = Date.parse("2026-12-30T22:29:00Z"), S1 = Date.parse("2026-12-31T23:00:00Z");
+  const FIN = Date.parse("2026-12-30T23:00:00Z"), S1 = Date.parse("2026-12-31T23:00:00Z");
   if (Date.now() >= S1) return;
   const css = document.createElement("style");
   css.textContent = `
@@ -39,7 +39,7 @@
       phase = p;
       el.style.setProperty("--rr", p === "fin" ? "#D6B46E" : "#86B4FF");
       el.innerHTML = p === "fin"
-        ? `<span class="rr-t">Fin du Ranked de la saison bêta dans</span><b class="rr-c"></b><span class="rr-s">30 décembre à 23 h 29</span>`
+        ? `<span class="rr-t">Fin du Ranked de la saison bêta dans</span><b class="rr-c"></b><span class="rr-s">Nuit du 30 au 31 décembre, minuit</span>`
         : `<span class="rr-t">Ranked en pause · ❄ La Saison 1 commence dans</span><b class="rr-c"></b><span class="rr-s">1er janvier à minuit</span>`;
     }
     el.querySelector(".rr-c").textContent = duree((p === "fin" ? FIN : S1) - t);
