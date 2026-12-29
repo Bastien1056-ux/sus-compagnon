@@ -430,6 +430,11 @@
   /* Sondage des roles du Ranked (21/12/2026) : sondage.js */
   .sdg { display: flex; flex-direction: column; gap: 16px; }
   .sdg-intro p { margin: 8px 0 12px; color: var(--muted); max-width: 760px; }
+  .sdg-cd { display: inline-flex; align-items: baseline; gap: 10px; margin: 10px 0 4px; padding: 8px 14px; border-radius: 10px;
+    border: 1px solid color-mix(in srgb, #D6B46E 45%, transparent); background: color-mix(in srgb, #D6B46E 10%, transparent); }
+  .sdg-cd span { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .sdg-cd b { font: 700 22px Sora, Manrope, sans-serif; color: #D6B46E; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .sdg-home .sdg-cd { display: flex; width: fit-content; margin: 8px 0 12px; }
   .sdg-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; }
   .sdg-ok { color: #3dbe8b; font-weight: 700; }
   .sdg-err { color: #ff6b78; font-weight: 700; }

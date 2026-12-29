@@ -62,6 +62,26 @@
     const j = Math.ceil(ms / 86400000);
     return `Encore ${j} jours pour voter`;
   }
+  // 29/12/2026 : compte a rebours en direct (HH:MM:SS) ; a zero, la page/l'encart se rechargent sur les resultats
+  const deux = n => String(n).padStart(2, "0");
+  function rebours(fin) {
+    const ms = Math.max(0, Date.parse(fin) - Date.now()), s = Math.floor(ms / 1000);
+    const j = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return (j ? j + " j " : "") + `${deux(h)}:${deux(m)}:${deux(s % 60)}`;
+  }
+  const reboursHtml = d => `<div class="sdg-cd" role="timer" aria-live="off"><span>Fin du vote dans</span><b data-sdg-cd="${esc(d.sondage.fin)}">${rebours(d.sondage.fin)}</b></div>`;
+  let tic = null, finie = null;
+  function lancerRebours(aZero) {
+    finie = aZero;
+    if (tic) return;
+    tic = setInterval(() => {
+      const els = document.querySelectorAll("[data-sdg-cd]");
+      if (!els.length) { clearInterval(tic); tic = null; return; }
+      let fini = false;
+      els.forEach(e => { e.textContent = rebours(e.dataset.sdgCd); if (Date.parse(e.dataset.sdgCd) <= Date.now()) fini = true; });
+      if (fini) { clearInterval(tic); tic = null; const f = finie; finie = null; setTimeout(() => f && f(), 1500); }
+    }, 1000);
+  }
   const quand = iso => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + " à " + t.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); };
   // 25/12/2026 : jusqu'a 3 voix (2 preferes + 1 moins aime, ou l'inverse) : colonnes prefere / prefere2, deteste / deteste2
   const voixDe = (v, q) => v ? [v[q], v[q + "2"]].filter(Boolean) : [];
@@ -94,6 +114,7 @@
     main.innerHTML = `<div class="sdg">
       <section class="card sdg-intro">
         <div class="kicker">${esc(resteTexte(d.sondage.fin))} · jusqu'au ${esc(d.sondage.finTexte)}</div>
+        ${reboursHtml(d)}
         <p>Quel rôle du Ranked adores-tu, et lequel ne supportes-tu plus ? Les ${nb} rôles des préréglages A, B et C sont là (les lettres sous chaque rôle). Tu as jusqu'à <b>trois votes</b> : deux rôles préférés et un rôle que tu aimes le moins, ou l'inverse. Un vote par appareil, que tu peux changer jusqu'à la fin. Les résultats seront dévoilés à la fin du sondage.</p>
         <div class="sdg-status" id="sdg-status"></div>
       </section>
@@ -189,7 +210,7 @@
     opts = opts || {};
     main.innerHTML = `<div class="empty">Chargement du sondage…</div>`;
     charger(true).then(d => {
-      if (d.ouvert) renderVote(main, d, opts);
+      if (d.ouvert) { renderVote(main, d, opts); lancerRebours(() => { if (document.body.contains(main) && main.querySelector(".sdg")) render(main, opts); }); }
       else renderResultats(main, d);
     }).catch(err => { main.innerHTML = `<div class="empty">Sondage indisponible : ${esc(err.message)}</div>`; });
   }
@@ -202,6 +223,7 @@
         el.innerHTML = `<section class="card sdg-home"><div class="kicker">Sondage · jusqu'au ${esc(d.sondage.finTexte)}</div>
           <h2>Ton rôle préféré du Ranked ?</h2>
           <p class="muted">Et celui que tu aimes le moins. ${d.sondage.roles.length} rôles, jusqu'à trois votes par appareil.</p>
+          ${reboursHtml(d)}
           ${d.monVote ? `<div class="sdg-status">${monVoteTexte(d, d.monVote)}</div>` : ""}
           <button class="btn btn-gold" id="sdg-home-go">${d.monVote ? "Changer mon vote" : "Voter"}</button></section>`;
       } else {
@@ -212,6 +234,7 @@
           <button class="btn btn-ghost" id="sdg-home-go">Voir les résultats</button></section>`;
       }
       el.querySelector("#sdg-home-go").addEventListener("click", () => ouvrir());
+      if (d.ouvert && !document.querySelector(".sdg")) lancerRebours(() => homeCard(el, ouvrir));
     }).catch(() => { el.innerHTML = ""; });
   }
 
