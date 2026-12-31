@@ -267,7 +267,7 @@
   }
   const withN = (v, n) => fmtPct(v) + (n ? ` <span class="muted">(${n})</span>` : "");
   const nameOf = uid => { const p = S.byUid.get(uid); return p ? p.name : "?"; };
-  const who = uid => { const p = S.byUid.get(uid); return p ? `<span class="dot" style="background:${esc(p.fav.hex)}"></span>${esc(p.name)}` : "?"; };
+  const who = uid => { const p = S.byUid.get(uid); return p ? `<span class="dot" style="background:${esc(p.fav.hex)}"></span>${nomJ(uid, p.name)}` : "?"; };
 
   // ---------------------------------------------------------------- onglet Joueurs
   let S = null, ALL = [], tab = "accueil", search = "", minGames = 0, minRank = 3, period = "mois", seasonSel = null;
@@ -279,7 +279,7 @@
   const currentSeason = () => seasonKey(new Date().toISOString());
 
   const COLS = [
-    { k: "name", t: "Joueur", v: p => p.name.toLowerCase(), d: p => `<span class="dot" style="background:${esc(p.fav.hex)}"></span>${esc(p.name)}`, asc: true },
+    { k: "name", t: "Joueur", v: p => p.name.toLowerCase(), d: p => `<span class="dot" style="background:${esc(p.fav.hex)}"></span>${nomJ(p.uid, p.name)}`, asc: true },
     { k: "games", t: "Parties", v: p => p.games, d: p => p.games },
     { k: "winPct", t: "Victoires", v: p => p.winPct, d: p => fmtPct(p.winPct), tip: "Victoires / parties" },
     { k: "crewPct", t: "Victoires coéq.", v: p => p.crewPct, d: p => withN(p.crewPct, p.camps["Coéquipier"].g), tip: "Victoires en coéquipier (nombre de parties)" },
@@ -451,6 +451,7 @@
     const fini = BAN_APERCU || SusSucces.jourParis(new Date()) > B.SAISON.fin;
     const cle = BAN_APERCU ? currentSeason() : seasonKey(B.SAISON.milieu);
     return B.debloquees({
+      uid,
       joue: p.history.some(h => BAN_APERCU || SusSucces.dansSaison(h.g)),
       lie: LIES.has(uid) || BAN_APERCU, jour: BAN_APERCU ? B.SAISON.fin : SusSucces.jourParis(new Date()),
       succes: LIES.has(uid) || BAN_APERCU ? SusSucces.calculer(ALL, uid, BAN_APERCU ? { tout: true } : undefined) : null,
@@ -468,9 +469,17 @@
     const pp = kp ? seasonFor(kp).find(x => x.uid === uid && x.placed) : null;
     return {
       pseudo: p ? p.name : "?", titre: TITRES[uid] || "", couleur: p ? p.fav.hex : "#888",
+      couleurPseudo: COULEURS_P[uid] || null, titreObj: titreObj(uid), // 1.0 : habillage du pseudo et badge du titre
       rang: sp && sp.placed ? { nom: sp.rank.name, pts: sp.pts + " pts" } : null,
       passe: pp ? { saison: SusRanked.seasonInfo(kp).type === "mois" ? "Bêta" : SusRanked.seasonInfo(kp).nom, nom: pp.rank.name } : null,
     };
+  }
+  /** 1.0 : sur la banniere, pseudo aux couleurs de son rang (anime pour Maitre et plus) et titre en badge. */
+  function habillerBanniere(el, opts) {
+    if (!window.SusPseudos || !opts) return;
+    const ps = el.querySelector(".sb1-pseudo"), tt = el.querySelector(".sb1-titre");
+    if (ps && opts.couleurPseudo) SusPseudos.habiller(ps, opts.pseudo, opts.couleurPseudo);
+    if (tt && opts.titreObj) { tt.classList.add("sb1-titre-badge"); tt.innerHTML = SusPseudos.badgeTitre(opts.titreObj, "m"); }
   }
   async function banMonter(el, id, opts) {
     banStop();
@@ -479,6 +488,7 @@
       const inst = await SusBannieres.monter(el, id, opts);
       if (jeton !== banJeton) { if (inst) inst.detruire(); return; }
       banInst = inst;
+      habillerBanniere(el, opts);
     } catch (e) { console.warn("bannière :", e.message); el.innerHTML = `<div class="ban-err">Bannière indisponible pour le moment.</div>`; }
   }
 
@@ -581,7 +591,7 @@
       ${banId ? `<header class="ban-top"><h1 class="ban-h1">${esc(p.name)}</h1>${boutons}</header>
         <div class="ban-zone" id="pban"></div><div class="sub ban-sub">${sousTitre}</div>`
       : `<header><span class="dot big" style="background:${esc(p.fav.hex)}"></span>
-        <div><h1 style="font-size:22px">${esc(p.name)}${titreJ(p.uid)}</h1>
+        <div><h1 style="font-size:22px">${nomJ(p.uid, p.name)}${titreJ(p.uid, "m")}</h1>
         <div class="sub">${sousTitre}</div></div>
         ${boutons}</header>`}
       ${viewSeg("stab", succesVisibles(uid) ? Object.assign({}, SHEET_TABS, { succes: { t: "Succès" } }) : SHEET_TABS, sheetTab)}
@@ -608,7 +618,7 @@
     return { avg: totals.length ? avg(totals) : null, best: totals.length ? Math.max(...totals) : null, worst: totals.length ? Math.min(...totals) : null };
   }
   const RCOLS = [
-    { k: "name", t: "Joueur", v: r => r.name.toLowerCase(), d: r => `<span class="dot" style="background:${esc(r.hex)}"></span>${esc(r.name)}`, asc: true },
+    { k: "name", t: "Joueur", v: r => r.name.toLowerCase(), d: r => `<span class="dot" style="background:${esc(r.hex)}"></span>${nomJ(r.uid, r.name)}`, asc: true },
     { k: "pts", t: "Points", v: r => r.pts, d: r => `<b>${r.pts}</b>` },
     { k: "rank", t: "Rang", v: r => r.pts, d: r => r.placed ? badge(r.rank) : `<span class="muted small">placement ${r.sgames}/${PLACEMENT}</span>` },
     { k: "games", t: "Parties", v: r => r.games, d: r => r.games },
@@ -668,6 +678,7 @@
           <div class="row"><span>Série de victoires : 2 / 3 / 5 / 10 et plus</span><span class="win">×1,2 / ×1,5 / ×2 / ×${RU.serie10}</span></div>
           <div class="row"><span>Série de défaites, à partir du rang Or : 3 / 5 défaites de suite et plus</span><span class="loss">perte ×1,5 / ×2</span></div>
           <div class="row"><span>Mauvaise partie : imposteur sans kill, coéquipier sans tâche ou qui ne vote que des innocents, solo / neutre éjecté au 1er tour</span><span class="loss">perte ×2</span></div>
+          ${SusRanked.VANILLA_COEF && SusRanked.parisDay(new Date()) >= SusRanked.S1_DEBUT ? `<div class="row"><span>Ranked vanilla (partie sans rôles du mod) : points de la partie, série de victoires au maximum ×${SusRanked.VANILLA_SERIE_MAX}</span><span>×${String(SusRanked.VANILLA_COEF).replace(".", ",")}</span></div>` : ""}
           <div class="note">Tué au 1er tour : la partie ne casse pas ta série de victoires et ne compte pas dans une série de défaites.</div>
           <div class="note">Le 16 décembre 2026, les joueurs en points négatifs ont été remis à 0 (décision du host).</div>
         </div>`;
@@ -692,14 +703,14 @@
     };
     const pod = (p, i) => !p ? "<div></div>" : `<article class="pod ${i === 0 ? "first" : ""}" style="--rc:${p.rank.color}" data-uid="${esc(p.uid)}">
         <div class="pod-top"><span class="place">#${i + 1}</span>${SusRangs.icone(p.rank.name, i === 0 ? 76 : 62)}</div>
-        <div class="pod-player">${avatar(p.name, p.hex, "lg")}<div style="min-width:0"><div class="pod-name">${esc(p.name)}</div>${TITRES[p.uid] ? `<div>${titreJ(p.uid).replace('class="titre-j"', 'class="titre-j" style="margin:2px 0 0"')}</div>` : ""}<div class="pod-rank">${esc(p.rank.name)}</div></div></div>
+        <div class="pod-player">${avatar(p.name, p.hex, "lg")}<div style="min-width:0"><div class="pod-name">${nomJ(p.uid, p.name)}</div>${TITRES[p.uid] ? `<div class="pod-titre">${titreJ(p.uid)}</div>` : ""}<div class="pod-rank">${esc(p.rank.name)}</div></div></div>
         <div class="pod-pts">${p.pts}<small>pts</small></div>
         <div class="pod-foot"><span>${pl(p.games, "partie", "parties")} · ${wrHtml(p)}</span>${formHtml(formOf(p.uid))}</div></article>`;
     const row = (p, i) => {
       const pr = progress(p);
       return `<tr class="click" data-uid="${esc(p.uid)}">
         <td class="pos">${i + 1}</td>
-        <td class="left"><span class="who">${avatar(p.name, p.hex, "sm")}${esc(p.name)}${titreJ(p.uid)}</span></td>
+        <td class="left"><span class="who">${avatar(p.name, p.hex, "sm")}${nomJ(p.uid, p.name)}${titreJ(p.uid)}</span></td>
         <td class="left">${badge(p.rank)}</td>
         <td class="left"><div class="ptsbar"><b>${p.pts}</b><div class="bar"><i style="width:${Math.round(pr.prog * 100)}%;background:${p.rank.color}"></i></div><span>${pr.txt}</span></div></td>
         <td>${p.games}</td><td>${wrHtml(p)}</td><td>${formHtml(formOf(p.uid))}</td>
@@ -722,8 +733,8 @@
            <tbody>${placed.map(row).join("")}</tbody></table></div>`
         : `<div class="empty">Personne n'est encore classé cette saison : il faut ${PLACEMENT} parties classées. Le host active ou coupe les parties classées dans la tablette du mod (F8 → Partie).</div>`)
       + (unplaced.length ? `<h3>En placement (moins de ${PLACEMENT} parties)</h3><div class="card">${unplaced.map(p =>
-          `<div class="row click" data-uid="${esc(p.uid)}"><span class="who">${avatar(p.name, p.hex, "sm")}${esc(p.name)}${titreJ(p.uid)}</span><span class="muted">${p.games}/${PLACEMENT} parties · ${p.pts} pts</span></div>`).join("")}</div>` : "")
-      + `<h3>Champions des saisons passées</h3><div class="card">${champions.length ? champions.map(c => `<div class="row click" data-uid="${esc(c.top.uid)}"><span class="who"><span class="rk rk1" style="margin:0">1</span>${avatar(c.top.name, c.top.hex, "sm")}${esc(c.top.name)}</span>
+          `<div class="row click" data-uid="${esc(p.uid)}"><span class="who">${avatar(p.name, p.hex, "sm")}${nomJ(p.uid, p.name)}${titreJ(p.uid)}</span><span class="muted">${p.games}/${PLACEMENT} parties · ${p.pts} pts</span></div>`).join("")}</div>` : "")
+      + `<h3>Champions des saisons passées</h3><div class="card">${champions.length ? champions.map(c => `<div class="row click" data-uid="${esc(c.top.uid)}"><span class="who"><span class="rk rk1" style="margin:0">1</span>${avatar(c.top.name, c.top.hex, "sm")}${nomJ(c.top.uid, c.top.name)}</span>
             <span>${badge(c.top.rank)} <span class="muted">· ${esc(seasonName(c.k))} · ${c.top.pts} pts</span></span></div>`).join("")
           : `<div class="muted">Pas encore de saison terminée : le premier champion sera connu à la fin de la saison.</div>`}</div>`;
     }
@@ -791,7 +802,7 @@
       : raw.lossStreak > 0 ? `<span class="loss">${pl(raw.lossStreak, "défaite", "défaites")}</span>` : "–";
     showSheet(`
       <header><span class="dot big" style="background:${esc(hex)}"></span>
-        <div><h1 style="font-size:22px">${esc(name)}${titreJ(uid)} ${status}</h1>
+        <div><h1 style="font-size:22px">${nomJ(uid, name)}${titreJ(uid, "m")} ${status}</h1>
         <div class="sub">Fiche ranked · ${esc(seasonName(key))}${sp && next ? ` · encore ${next.min - sp.pts} pts pour ${esc(next.name)}` : sp ? (sp.rank.ladder ? " · rang maximum" : ` · top ${SusRanked.LEGEND_TOP} pour Sus Légende`) : ""}</div></div>
         <span style="margin-left:auto;display:flex;gap:8px">${general ? `<button class="linkbtn" id="toPlayer">Fiche complète</button>` : ""}<button class="close" id="close" style="margin-left:0">Fermer</button></span></header>
       ${rp ? `<div class="tiles" style="margin-top:16px">
@@ -821,7 +832,7 @@
   function rankRows(list, detail) {
     if (!list.length) return `<div class="muted">Personne n'a encore assez de parties sur cette période.</div>`;
     return list.map((p, i) => `<div class="row click" data-uid="${esc(p.uid)}"><span><span class="rk rk${i + 1}">${i + 1}</span>
-      <span class="dot" style="background:${esc(p.fav.hex)}"></span>${esc(p.name)}</span><span>${detail(p)}</span></div>`).join("");
+      <span class="dot" style="background:${esc(p.fav.hex)}"></span>${nomJ(p.uid, p.name)}</span><span>${detail(p)}</span></div>`).join("");
   }
   function renderRanks() {
     const P = build(periodGames());
@@ -989,7 +1000,7 @@
   const S1_ROLES = {
     crew: ["Bonhomme de neige", "La première attaque contre lui échoue (kill, morsure du Vampire ou dévoration du Yéti, mais pas l'explosion du Kamikaze) : seul son attaquant voit un bouclier. Mais il fond : un peu plus tard, au hasard entre 10 et 15 secondes, il devient plus lent (20 % de vitesse en moins) jusqu'à la fin de la partie et reçoit un message. Ce délai empêche de deviner qui était à côté de lui au moment de l'attaque. La deuxième attaque le tue normalement.", true],
     solo: ["Yéti", "Pour le jeu, il est Ingénieur : il peut utiliser les bouches d'aération. Quand il SORT d'une bouche, il dévore le joueur le plus proche à portée (longue portée, sans mur entre eux, jamais un imposteur) : la victime disparaît dans la neige et son corps ne peut pas être trouvé. Une dévoration toutes les 30 secondes (la première après 15 secondes). À 3 joueurs dévorés, il gagne seul. S'il est éjecté, ou si un autre camp gagne avant (par exemple quand tous les imposteurs sont morts), il perd. La Tempête de neige et le Souffle polaire ne lui font rien. Pour la victoire des imposteurs, il compte comme un joueur à éliminer.", true],
-    imp: ["Souffle polaire", "Une fois par manche, quand il ENTRE dans une bouche d'aération, il lance un souffle polaire : pendant 8 secondes, tous les joueurs qui ne sont pas imposteurs voient beaucoup moins loin (25 % de leur vision) et avancent 15 % moins vite. Personne n'est prévenu. Le Yéti n'est pas touché. L'effet s'ajoute à la Tempête de neige et au sabotage des lumières.", true],
+    imp: ["Souffle polaire", "Deux fois par manche, quand il ENTRE dans une bouche d'aération, il lance un souffle polaire : pendant 8 secondes, tous les joueurs qui ne sont pas imposteurs voient beaucoup moins loin (25 % de leur vision) et avancent 15 % moins vite. Entre deux souffles, 30 secondes d'attente après la fin du premier. Personne n'est prévenu, sauf le Souffle polaire lui-même quand son souffle s'arrête. Le Yéti n'est pas touché. L'effet s'ajoute à la Tempête de neige et au sabotage des lumières.", true],
   };
 
   // ---------------------------------------------------------------- onglet Rôles (17/12) : chaque rôle en bref, SANS les réglages
@@ -1031,8 +1042,8 @@
       ["Blackout", "Les sabotages qu'il lance sont plus forts : lumières impossibles à réparer pendant un moment, lumières qui baissent pendant le réacteur. Quand il sabote les communications, son cooldown de kill repart : il peut tuer tout de suite. Tant qu'un sabotage est actif, il court plus vite."],
       ["Vampire", "Son kill est une morsure : la victime ne meurt pas tout de suite, mais quelques secondes plus tard, là où elle se trouve."],
       ["Grimeur", "Il passe pour un coéquipier auprès du Montreur d'ours et de la Voyante, et le corps de ses victimes ne peut pas être signalé pendant un moment. Tant qu'il est en vie, il peut aussi grimer son allié imposteur auprès d'eux, et cacher ses kills à l'Enquêteur de génie (ni alerte du cadavre, ni suspects). Une fois par partie, il peut voter pour un joueur pour le GRIMER (son vote est annulé, il peut revoter) : ce joueur passe pour un imposteur auprès de la Voyante, de l'Enquêteur de génie et du Montreur d'ours, dès le vote et jusqu'à la fin de la réunion suivante."],
-      ["Montagnard", "Imposteur. Son bouton de métamorphose pose un piège invisible à ses pieds (2 pièges). Un joueur qui marche dessus est immobilisé 5 secondes et le Montagnard est prévenu. S'il le tue pendant ce temps, il récupère son piège."],
-      ["Kamikaze", "Imposteur. Son bouton de métamorphose déclenche une explosion : tous les joueurs autour de lui meurent (même les imposteurs), et lui aussi. En Ranked, chaque mort de l'explosion compte comme un de ses kills, et sa mort ne lui fait pas perdre de points."],
+      ["Montagnard", "Imposteur. Son bouton Disparaître pose un piège invisible à ses pieds (il ne disparaît pas, aucun menu) (2 pièges). Un joueur qui marche dessus est immobilisé 5 secondes et le Montagnard est prévenu. S'il le tue pendant ce temps, il récupère son piège."],
+      ["Kamikaze", "Imposteur. Son bouton Disparaître déclenche tout de suite une explosion (il ne disparaît pas, et aucun menu ne s'ouvre) : tous les joueurs autour de lui meurent (même les imposteurs), et lui aussi. En Ranked, chaque mort de l'explosion compte comme un de ses kills, et sa mort ne lui fait pas perdre de points."],
       ["Pingouin", "Son premier appui sur Tuer enlève sa cible : elle est collée à lui et le suit partout, à la vue de tous. Il réappuie sur Tuer pour la tuer où il veut, quand il veut (sans attendre). S'il attend trop, elle meurt d'elle-même ; si une réunion commence avant, elle est relâchée vivante."],
     ]},
   ];
@@ -1098,7 +1109,8 @@
       ["Tâches par vision (la 1re après ce nombre de tâches faites, la 2e après le double)", "4", "de 0 à 10 (0 = tout de suite)"],
       ["Chance d'être bavarde (tirée à chaque partie)", "0 %", "de 0 à 100 %"]],
     "Montagnard": [["Pièges", "2", "de 1 à 5"], ["Immobilisé pendant", "5 s", "de 2 à 15 s"], ["Taille du piège", "0,6", "de 0,3 à 1,5"]],
-    "Kamikaze": [["Rayon de l'explosion", "2", "de 0,5 à 5 (kill courte 1, moyenne 1,8, longue 2,5)"]],
+    "Kamikaze": [["Rayon de l'explosion", "2", "de 0,5 à 5 (kill courte 1, moyenne 1,8, longue 2,5)"],
+      ["Délai avant de pouvoir exploser (début de partie et après chaque réunion)", "15 s", "de 0 à 60 s"]],
     "Mentaliste": [["Comparaisons par partie", "une par réunion", "de 1 à 10, ou sans limite"]],
     "Mécanicien": [["Vitesse pendant un sabotage", "+25 %", "de 0 à 50 %"], ["Coms réparées en s'y mettant", "oui", OUI_NON], ["Réacteur réparé d'une main", "oui", OUI_NON]],
     "Petite fille": [["Lit les chats secrets (sans pseudos)", "oui", OUI_NON], ["Vote sur un joueur = voit son vote", "oui", OUI_NON], ["Vitesse quand les lumières sont coupées", "+15 %", "de 0 à 50 %"]],
@@ -1148,7 +1160,7 @@
     "Maire": "Il existe aussi un rôle « Maire dès le début », tiré comme les autres rôles (désactivé par défaut) : ces parties-là, pas d'élection.",
     "Petite fille": "Jamais donnée au host (le jeu ne permet pas de lui montrer les votes).",
     "Yéti": "Le temps passé dans les bouches d'aération et le délai entre deux passages sont ceux des Ingénieurs, réglés dans les options du jeu.",
-    "Souffle polaire": "Une fois par manche = une fois entre deux réunions. Si la vision baisse déjà (sabotage des lumières), le souffle la baisse encore.",
+    "Souffle polaire": "Deux fois par manche = deux fois entre deux réunions, avec 30 secondes d'attente après la fin du premier souffle. Si la vision baisse déjà (sabotage des lumières), le souffle la baisse encore.",
     "Pingouin": "Son 2e appui sur Tuer doit venir au moins 2 secondes après le premier (limite de BetterVanilla).",
   };
   function openRoleSheet(campId, name) {
@@ -1200,16 +1212,23 @@
   // Titres de lobby (25/12/2026) : uid -> titre EQUIPE des joueurs lies (public). Affiche a cote du pseudo.
   let TITRES = {};
   let LIES = new Set(); // 1.0 : joueurs lies (leurs succes de saison sont visibles sur leur profil)
-  const titreJ = uid => TITRES[uid] ? `<span class="titre-j">${esc(TITRES[uid])}</span>` : "";
+  // 1.0 : style des titres (SusPseudos.styleTitre) et couleur du pseudo par rang (memes couleurs qu'en jeu, sans surlignage)
+  let TITRES_ID = {}, COULEURS_P = {};
+  const titreObj = uid => TITRES[uid] ? { id: TITRES_ID[uid] || "", nom: TITRES[uid] } : null;
+  /** Titre equipe en badge (taille "" : tableaux, "m" : profil, "l" : inventaire). */
+  const titreJ = (uid, taille) => { const t = titreObj(uid); if (!t) return "";
+    return window.SusPseudos ? SusPseudos.badgeTitre(t, taille) : `<span class="titre-j">${esc(t.nom)}</span>`; };
+  /** Pseudo dans la couleur choisie par le joueur (rang debloque), sinon texte normal. */
+  const nomJ = (uid, nom) => window.SusPseudos && COULEURS_P[uid] ? SusPseudos.htmlPseudo(nom, COULEURS_P[uid]) : esc(nom);
   const jolieSection = s => s.replace(/^Role/, "").replace(/^Mod(?=[A-Z])/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
   function rotationHtml() {
     if (!ROTATION.length) return "";
-    const total = ROTATION.reduce((s, p) => s + (p.poids || 1), 0);
+    const total = ROTATION.filter(p => p.lettre !== "V").reduce((s, p) => s + (p.poids || 1), 0); // V (Ranked vanilla) n'est jamais tire au sort
     return `<h2 id="g-rotation">Préréglages Ranked</h2><div class="camp-intro">${ROTATION.length > 1
         ? `Pour chaque partie classée, un de ces préréglages est tiré au sort (jamais deux fois de suite le même chez un host). Le host n'a rien à régler : SusMod l'applique tout seul et l'annonce dans le chat. En partie, tape /prereglage pour savoir lequel est tiré.`
         : `Le préréglage des parties classées. Le host n'a rien à régler : SusMod l'applique tout seul.`}</div>
       <div class="guide-roles">${ROTATION.map(p => `<div class="role" style="--c:var(--gold, #D6B46E)"><b>Préréglage ${esc(p.lettre)} · ${esc(p.nom)}</b>
-        <p>${ROTATION.length > 1 ? `Sort environ ${Math.round((p.poids || 1) * 100 / total)} % du temps.<br>` : ""}Rôles du mod : ${p.mod && p.mod.length ? esc(p.mod.map(jolieSection).join(", ")) : "aucun"}.<br>Rôles du jeu : ${p.jeu && p.jeu.length ? esc(p.jeu.join(", ")) : "aucun"}.</p></div>`).join("")}</div>`;
+        <p>${p.lettre === "V" ? `Ranked vanilla : jamais tiré au sort, le host le choisit (!ranked vanilla ou sa tablette F8). Même classement.<br>` : ROTATION.length > 1 ? `Sort environ ${Math.round((p.poids || 1) * 100 / total)} % du temps.<br>` : ""}Rôles du mod : ${p.mod && p.mod.length ? esc(p.mod.map(jolieSection).join(", ")) : "aucun"}.<br>Rôles du jeu : ${p.jeu && p.jeu.length ? esc(p.jeu.join(", ")) : "aucun"}.</p></div>`).join("")}</div>`;
   }
   // Onglet Parametres divers : tout le reste du mod (modificateurs, modes, evenements, commandes)
   function renderParams() {
@@ -1348,7 +1367,7 @@
         <div class="hero-card-head"><span>Top de la saison</span><button class="linkbtn" data-go="ranked">Classement complet</button></div>
         ${placed.length ? placed.slice(0, 5).map((p, i) => `<div class="top-line" data-uid="${esc(p.uid)}" style="--rc:${p.rank.color}">
             <span class="rk ${i < 3 ? "rk" + (i + 1) : ""}" style="margin:0">${i + 1}</span>${SusRangs.icone(p.rank.name, 36)}
-            <span class="nm">${esc(p.name)}<small>${esc(p.rank.name)}</small></span><span class="pts">${p.pts}<small>pts</small></span></div>`).join("")
+            <span class="nm">${nomJ(p.uid, p.name)}<small>${esc(p.rank.name)}</small></span><span class="pts">${p.pts}<small>pts</small></span></div>`).join("")
           : `<div class="muted" style="padding:10px">Personne n'est encore classé cette saison : il faut ${PLACEMENT} parties classées.</div>`}
       </div>
     </section>
@@ -1472,11 +1491,27 @@
   // Titre choisi parmi l'inventaire (pas de texte libre) + couleur du pseudo = rang de la saison passee (se gagne en jouant).
   // Les deux s'affichent dans les lobbys SusMod, avant le lancement de la partie ; le titre equipe est aussi public sur le site.
   const ORIGINES_TITRE = { beta: "Bêta", admin: "Donné par l'admin", saison: "Récompense de saison", evenement: "Événement", succes: "Succès de saison" };
-  function apercuLobby(nom, titre, couleur) {
-    return `<div class="inv-apercu" aria-label="Aperçu dans le lobby">
-        <div class="inv-apercu-lbl">Dans le lobby</div>
-        <div class="inv-apercu-ligne">${titre ? `<span class="inv-apercu-titre">${esc(titre)}</span> ` : ""}<span class="inv-apercu-nom" style="${couleur ? `color:${esc(couleur.hex)}` : ""}">${esc(nom)}</span></div>
+  // 1.0 : apercu « comme dans le lobby » (texte du jeu : degrade lettre par lettre, surlignage) et sur le site
+  function apercuLobby(nom, titre, idCouleur) {
+    const jeu = window.SusPseudos ? SusPseudos.apercuJeu(nom, idCouleur, titre) : esc(nom);
+    const site = window.SusPseudos ? `${SusPseudos.htmlPseudo(nom, idCouleur)}${titre ? SusPseudos.badgeTitre(titre) : ""}` : esc(nom);
+    return `<div class="inv-apercus">
+        <div class="inv-apercu" aria-label="Aperçu dans le lobby"><div class="inv-apercu-lbl">Dans le lobby</div><div class="inv-apercu-ligne aj">${jeu}</div></div>
+        <div class="inv-apercu inv-apercu-site" aria-label="Aperçu sur le site"><div class="inv-apercu-lbl">Sur le site</div><div class="inv-apercu-ligne">${site}</div></div>
       </div>`;
+  }
+  /** 1.0 : choix de la couleur du pseudo parmi celles debloquees (rang final des saisons terminees). */
+  function choixCouleurs(nom, info) {
+    const P = window.SusPseudos; if (!P) return "";
+    const debl = info && Array.isArray(info.debloquees) ? info.debloquees.filter(id => P.couleur(id)) : [];
+    if (!debl.length) return `<p class="muted inv-note">Aucune couleur pour l'instant : finis une saison classé (au moins ${PLACEMENT} parties classées) et tu débloques la couleur de ton rang final, et celles des rangs en dessous. Les mois de bêta comptent.</p>`;
+    const choisie = info.choisie && debl.includes(info.choisie) ? info.choisie : null;
+    const affichee = info.affichee === undefined ? P.effective(debl, choisie) : info.affichee;
+    const carte = c => { const ok = debl.includes(c.id), on = ok && (c.id === "blanc" ? affichee === null : c.id === affichee);
+      return `<button class="coul-carte${on ? " on" : ""}${ok ? "" : " lock"}" ${ok ? `data-couleur="${esc(c.id)}"` : "disabled"} title="${ok ? "" : "Finis une saison " + esc(c.nom) + " ou plus haut"}">
+        <span class="coul-nom">${c.id === "blanc" ? esc(nom) : P.htmlPseudo(nom, c.id)}</span><span class="coul-rang">${ok ? "" : `<span aria-hidden="true">🔒 </span>`}${esc(c.nom)}${on ? " · portée" : ""}</span></button>`; };
+    return `<div class="coul-grille">${P.COULEURS.map(carte).join("")}</div>
+      ${choisie ? `<button class="btn btn-ghost coul-auto" data-couleur="" style="margin-top:10px">Choix automatique (la plus haute)</button>` : `<p class="muted inv-note">Choix automatique : ta couleur la plus haute.</p>`}`;
   }
   async function chargerInventaire(j) {
     const box = document.getElementById("inv");
@@ -1489,12 +1524,8 @@
     const p = S && S.byUid.get(j.uid);
     const nom = p ? p.name : (j.nom || "Joueur");
     const actuel = d.titres.find(t => t.id === d.equipe);
-    const rang = d.couleur && SusRanked.RANKS.find(r => r.name === d.couleur.rang);
-    const couleurTxt = d.couleur && rang
-      ? `${badge(rang)} <span class="muted">${esc(d.couleur.nomSaison)}</span>`
-      : `<span class="muted">${d.saisonPassee ? "Pas classé la saison passée : pseudo sans couleur." : "Pendant la bêta, pas de couleur. À la saison 1, ton pseudo prendra la couleur de ton rang de la bêta."}</span>`;
     const cartes = d.titres.map(t => `<div class="inv-carte${t.id === d.equipe ? " on" : ""}">
-        <div class="inv-carte-txt"><div class="inv-carte-nom">${esc(t.nom)}</div>
+        <div class="inv-carte-txt"><div class="inv-carte-nom">${window.SusPseudos ? SusPseudos.badgeTitre(t, "l") : esc(t.nom)}</div>
           ${t.description ? `<div class="inv-carte-desc">${esc(t.description)}</div>` : ""}
           <div class="inv-carte-meta">${esc(ORIGINES_TITRE[t.origine] || "")} · obtenu le ${esc(new Date(t.obtenu_le).toLocaleDateString("fr-FR"))}</div></div>
         ${t.id === d.equipe ? `<span class="inv-equipe">Équipé</span>` : `<button class="btn btn-gold inv-btn" data-titre="${esc(t.id)}">Équiper</button>`}
@@ -1502,9 +1533,10 @@
     const betaInfo = !d.titres.some(t => t.id === "beta-testeur") && !d.saisonPassee && d.beta
       ? `<p class="muted inv-note">Bêta testeur : ${d.beta.parties} / ${d.beta.minimum} parties jouées pendant la bêta.</p>` : "";
     box.innerHTML = `<h3>Inventaire</h3>
-      ${apercuLobby(nom, actuel && actuel.nom, d.couleur)}
-      <p class="muted inv-note">Visible par tous les joueurs dans les lobbys SusMod, avant le lancement de la partie. Ton titre équipé s'affiche aussi sur le site.</p>
-      <div class="inv-ligne"><span class="inv-lbl">Couleur du pseudo</span><span class="inv-val">${couleurTxt}</span></div>
+      ${apercuLobby(nom, actuel || null, d.pseudo ? d.pseudo.affichee : null)}
+      <p class="muted inv-note">Visible par tous les joueurs dans les lobbys SusMod, avant le lancement de la partie, et partout sur le site.</p>
+      <div class="inv-lbl" style="margin-top:14px">Couleur du pseudo</div>
+      ${choixCouleurs(nom, d.pseudo)}
       <div class="inv-lbl" style="margin-top:14px">Mes titres</div>
       ${d.titres.length ? `<div class="inv-cartes">${cartes}</div>
         ${d.equipe ? `<button class="btn btn-ghost inv-btn" data-titre="" style="margin-top:10px">N'afficher aucun titre</button>` : ""}`
@@ -1514,6 +1546,15 @@
         <button class="btn btn-ghost" id="inv-succes" style="margin-top:10px">Voir mes succès</button>` : ""}`;
     const bs = document.getElementById("inv-succes");
     if (bs) bs.addEventListener("click", () => { LIES.add(j.uid); sheetTab = "succes"; openPlayer(j.uid, true); });
+    box.querySelectorAll("[data-couleur]").forEach(b => b.addEventListener("click", async () => {
+      box.querySelectorAll("[data-couleur]").forEach(x => { x.disabled = true; });
+      try {
+        const r = await APP.equiperCouleur(b.dataset.couleur || null);
+        if (r && r.affichee !== undefined) { if (r.affichee) COULEURS_P[j.uid] = r.affichee; else delete COULEURS_P[j.uid]; }
+        authMsg(b.dataset.couleur ? "Couleur choisie. Elle apparaîtra au prochain lobby." : "Choix automatique : ta couleur la plus haute.", true);
+      } catch (e) { authMsg(e.message); }
+      chargerInventaire(j);
+    }));
     box.querySelectorAll(".inv-btn").forEach(b => b.addEventListener("click", async () => {
       box.querySelectorAll(".inv-btn").forEach(x => { x.disabled = true; });
       try { await APP.equiper(b.dataset.titre || null); authMsg(b.dataset.titre ? "Titre équipé. Il apparaîtra au prochain lobby." : "Aucun titre affiché.", true); }
@@ -1537,7 +1578,7 @@
     const vue = B.PAR_ID.get(banVue), vueOk = debl.has(banVue);
     const etat = id => id === affichee ? `<span class="ban-etat on">${choisie ? "Affichée" : "Affichée (auto)"}</span>`
       : debl.has(id) ? `<span class="ban-etat ok">Débloquée</span>` : `<span class="ban-etat">À gagner</span>`;
-    const groupes = ["evenement", "saison", "legendaire", "champion", "rang"].map(t => {
+    const groupes = ["evenement", "saison", "legendaire", "champion", "exclusif", "rang"].map(t => {
       const l = B.CATALOGUE.filter(b => b.type === t);
       return `<div class="ban-gr"><div class="ban-gr-t" style="--bc:${B.TYPES[t].couleur}">${esc(B.TYPES[t].nom)}${t === "saison" || t === "evenement" ? "" : ` <span class="muted">${l.filter(b => debl.has(b.id)).length}/${l.length}</span>`}</div>
         <div class="ban-cartes">${l.map(b => `<button class="ban-carte${b.id === banVue ? " vue" : ""}${debl.has(b.id) ? "" : " lock"}" data-ban="${esc(b.id)}" style="--bc:${B.TYPES[b.type].couleur}">
@@ -1616,7 +1657,7 @@
     const r = gsResults(), q = gs.value.trim();
     gsSel = Math.min(gsSel, Math.max(0, r.length - 1));
     gsList.innerHTML = r.length
-      ? r.map((p, i) => `<button data-uid="${esc(p.uid)}" class="${i === gsSel ? "sel" : ""}" role="option">${avatar(p.name, p.fav.hex, "sm")}<span>${esc(p.name)}${titreJ(p.uid)}</span><small>${pl(p.games, "partie", "parties")}</small></button>`).join("")
+      ? r.map((p, i) => `<button data-uid="${esc(p.uid)}" class="${i === gsSel ? "sel" : ""}" role="option">${avatar(p.name, p.fav.hex, "sm")}<span>${nomJ(p.uid, p.name)}${titreJ(p.uid)}</span><small>${pl(p.games, "partie", "parties")}</small></button>`).join("")
       : q ? `<div class="gs-empty">Aucun joueur ne s'appelle « ${esc(q)} ».</div>` : "";
     gsList.classList.toggle("open", !!q);
   }
@@ -1664,9 +1705,12 @@
         if (SusRanked.setAdjustments) SusRanked.setAdjustments(d.ajustements); // 25/12/2026 : points bonus de l'admin
         setPatchNotes(d.patchNotes);
         TITRES = d.titres && typeof d.titres === "object" ? d.titres : {};
+        const dict = (o, ok) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter(([k, v]) => typeof k === "string" && typeof v === "string" && ok(v)));
+        TITRES_ID = dict(d.titresId, v => /^[a-z0-9-]{1,40}$/.test(v)); // 1.0
+        COULEURS_P = dict(d.couleurs, v => !!(window.SusPseudos && SusPseudos.couleur(v))); // 1.0
         LIES = new Set(Array.isArray(d.lies) ? d.lies.filter(u => typeof u === "string") : []);
         BANNIERES = d.bannieres && typeof d.bannieres === "object" ? d.bannieres : {}; // 1.0 : bannieres choisies
-        ROTATION = Array.isArray(d.rotation) ? d.rotation.filter(p => p && /^[ABC]$/.test(p.lettre)) : [];
+        ROTATION = Array.isArray(d.rotation) ? d.rotation.filter(p => p && /^[ABCV]$/.test(p.lettre)) : [];
         const pill = document.getElementById("season-pill");
         if (pill) pill.textContent = seasonTag(currentSeason());
         start(d.parties);

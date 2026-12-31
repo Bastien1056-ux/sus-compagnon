@@ -78,7 +78,7 @@
       .filter(([k]) => /^[A-Za-z0-9_.]{1,100}$/.test(k)).slice(0, 800).map(([k, v]) => [k, txt(60)(v)]));
     if (isObj(g.prereglage)) {
       const p = pick(g.prereglage, PRESET_FIELDS);
-      if (!/^[ABC]$/.test(p.lettre || "")) delete p.lettre;
+      if (!/^[ABCV]$/.test(p.lettre || "")) delete p.lettre; // 29/12 : V = Ranked vanilla
       out.prereglage = p;
     }
     return out;
@@ -239,6 +239,18 @@
   const REGLES_S1_DEPUIS = "2026-12-01";
   /** Regles de points d'une partie selon sa date. */
   const rulesAt = iso => { const d = new Date(iso); return !isNaN(d) && parisDay(d) >= REGLES_S1_DEPUIS ? RULES_S1 : RULES_BETA; };
+  // 30/12/2026 (decision du host) : Ranked vanilla (prereglage "V", sans roles du mod) = meme classement, mais points x0,75
+  // et serie de victoires plafonnee a x2 (x2 des 5 victoires, pas de x3 a 10). A revoir apres 1-2 semaines (stats admin).
+  const VANILLA_COEF = 0.75, VANILLA_SERIE_MAX = 2;
+  const isVanilla = g => !!(g && g.prereglage && g.prereglage.lettre === "V");
+  const vanillaCache = new Map();
+  /** Regles de points d'une partie (date + mode) : partie Ranked vanilla = regles de sa date avec coef et serie max. */
+  function rulesFor(g) {
+    const base = rulesAt(g.date);
+    if (!isVanilla(g)) return base;
+    if (!vanillaCache.has(base)) vanillaCache.set(base, Object.freeze(Object.assign({}, base, { nom: base.nom + "-vanilla", vanilla: true, coef: VANILLA_COEF, serieMax: VANILLA_SERIE_MAX })));
+    return vanillaCache.get(base);
+  }
   const streakMul = (n, top = 5) => n >= 10 ? top : n >= 5 ? 2 : n >= 3 ? 1.5 : n >= 2 ? 1.2 : 1; // top = multiplicateur a 10 victoires (regles)
   const lossMul = n => n >= 5 ? 2 : n >= 3 ? 1.5 : 1;          // defaites de suite (celle-ci comprise)
   const LOSS_STREAK_FROM = "Or";                                // la serie de defaites ne compte qu'a partir de ce rang
@@ -294,13 +306,14 @@
       if (total < 0) d.push(["Tué au 1er tour : aucune perte", -total]);
       return { total: Math.max(0, Math.round(total)), detail: d, mults };
     }
-    if (j.gagne && total > 0) { const n = ctx.winStreak + 1, m = streakMul(n, RU.serie10); if (m > 1) mults.push([`Série de ${n} victoires`, m]); }
+    if (j.gagne && total > 0) { const n = ctx.winStreak + 1, m = Math.min(streakMul(n, RU.serie10), RU.serieMax || Infinity); if (m > 1) mults.push([`Série de ${n} victoires`, m]); }
     if (total < 0) {
       const n = (ctx.lossStreak || 0) + 1, m = lossMul(n);
       if (!j.gagne && m > 1 && r.min >= RANKS.find(x => x.name === LOSS_STREAK_FROM).min) mults.push([`Série de ${n} défaites`, m]);
       const bad = badGame(j);
       if (bad) mults.push([bad, 2]);
     }
+    if (RU.coef && RU.coef !== 1) mults.push(["Ranked vanilla", RU.coef]); // 30/12 : sur le total (gains ET pertes)
     for (const [, m] of mults) total *= m;
     return { total: Math.round(total), detail: d, mults };
   }
@@ -357,7 +370,7 @@
       applyAdjustments(g.date);
       applyNegResets(g.date);
       for (const j of g.joueurs) lastName.set(j.uid, { nom: j.nom, hex: j.hex });
-      const key = seasonKey(g.date), rules = rulesAt(g.date);
+      const key = seasonKey(g.date), rules = rulesFor(g);
       let P = seasons.get(key);
       if (!P) { P = new Map(); seasons.set(key, P); }
       for (const j of g.joueurs) {
@@ -413,7 +426,7 @@
 
   root.SusRanked = Object.freeze({
     IMP_MODS, clean, prepare, sanitizeGame,
-    RANKS, LEGEND, LEGEND_TOP, LEGEND_MIN, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS, S1_DEBUT, RULES_BETA, RULES_S1, rulesAt, objectiveProgress,
+    RANKS, LEGEND, LEGEND_TOP, LEGEND_MIN, PLACEMENT, WIN_PTS, LOSS_PTS, ENTRY_COST, LOSS_STREAK_FROM, NEG_RESETS, S1_DEBUT, RULES_BETA, RULES_S1, rulesAt, rulesFor, isVanilla, VANILLA_COEF, VANILLA_SERIE_MAX, objectiveProgress,
     rankOf, nextRank, seasonKey, setSeasons, adminSeasons, setAdjustments, adjustments, seasonInfo, parisDay, parisMidnight, shiftDay, streakMul, lossMul, t1Victim, badGame, gamePoints,
     computeAll, computeSeason, standings,
   });

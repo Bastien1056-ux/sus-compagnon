@@ -564,6 +564,112 @@
 }
 @media (max-width: 380px) { .ban-cartes { grid-template-columns: 1fr; } }
 
+/* ============================================================ 1.0 : pseudos et titres (maquettes validees le 27/12/2026)
+   Pseudo : memes couleurs qu'en jeu (partage/pseudos.js), SANS surlignage ; Maitre / Grand Maitre / Sus Legende semi-animes.
+   Titre : badge, couleurs du jeu, icone liee a son origine, effet selon la rarete. Eclairs et givre de Sus Legende : pseudos-fx.js */
+.ps-w { position: relative; z-index: 0; display: inline-block; max-width: 100%; vertical-align: bottom; }
+.ps, .ps-ban { background-image: var(--pgi) !important; background-size: var(--pgs, 100% 100%) !important; -webkit-background-clip: text !important; background-clip: text !important;
+  color: transparent !important; letter-spacing: calc(var(--cs, 0) * 1em); text-shadow: none !important; }
+.ps { position: relative; display: inline-block; white-space: nowrap; font-weight: 800; padding: 0 .06em; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
+.ps-ban { position: relative; overflow: visible !important; }
+/* Maitre : eclairs violets */
+.fx-maitre { animation: ps-m-orage 4.2s linear infinite; }
+.fx-maitre::after { content: attr(data-t); position: absolute; inset: 0; padding: inherit; color: #FBF4FF; pointer-events: none; opacity: 0;
+  -webkit-text-fill-color: #FBF4FF; text-shadow: 0 0 6px #E2C6FF, 0 0 14px #B06BFF; animation: ps-m-flash 4.2s linear infinite; }
+@keyframes ps-m-orage { 0%, 80%, 100% { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) drop-shadow(0 0 5px rgba(176,107,255,.45)); }
+  83%, 89% { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) drop-shadow(0 0 16px rgba(214,170,255,.95)); } 86% { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(176,107,255,.6)); } }
+@keyframes ps-m-flash { 0%, 81%, 85%, 87.5%, 92%, 100% { opacity: 0; } 82.5% { opacity: .85; } 88.5% { opacity: .65; } }
+/* Grand Maitre : reflet + etoiles */
+.fx-gm { animation: ps-eclat 4.6s ease-in-out infinite; }
+.fx-gm::before, .fx-gm::after { content: ""; position: absolute; inset: -.45em -.5em; pointer-events: none;
+  background: radial-gradient(circle, #fff 0 .045em, rgba(255,211,216,.7) .07em, transparent .13em) var(--e1, 8% 18%) / .9em .9em no-repeat,
+              radial-gradient(circle, #fff 0 .035em, rgba(255,107,121,.6) .06em, transparent .11em) var(--e2, 92% 26%) / .8em .8em no-repeat,
+              radial-gradient(circle, #fff 0 .03em, rgba(255,211,216,.6) .05em, transparent .1em) var(--e3, 62% 92%) / .7em .7em no-repeat;
+  animation: ps-gm-scint 3.1s ease-in-out infinite; }
+.fx-gm::after { --e1: 30% 4%; --e2: 78% 96%; --e3: 2% 80%; animation-delay: -1.55s; animation-duration: 2.7s; }
+@keyframes ps-gm-scint { 0%, 100% { opacity: 0; transform: scale(.85); } 40%, 55% { opacity: 1; transform: scale(1); } }
+@keyframes ps-eclat { 0%, 20% { background-position: 100% 0, 0 0; } 65%, 100% { background-position: 0% 0, 0 0; } }
+/* Sus Legende : le coeur de glace bat ; eclairs autour des lettres + givre (pseudos-fx.js) */
+.fx-sl { transform-origin: 50% 60%; animation: ps-sl-bat 2.6s ease-in-out infinite, ps-sl-lueur 2.6s ease-in-out infinite; }
+.fx-sl::after { content: attr(data-t); position: absolute; inset: 0; padding: inherit; pointer-events: none; color: transparent; opacity: var(--givre, .35);
+  background: linear-gradient(180deg, rgba(255,244,236,.95) 0%, rgba(255,232,220,.35) 26%, transparent 46%, transparent 78%, rgba(255,226,190,.4) 100%), var(--givre-tex) 0 0 / 1.6em auto repeat;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-mask-image: linear-gradient(100deg, #000 calc(var(--gp, 1) * 140% - 40%), transparent calc(var(--gp, 1) * 140%));
+  mask-image: linear-gradient(100deg, #000 calc(var(--gp, 1) * 140% - 40%), transparent calc(var(--gp, 1) * 140%)); }
+@keyframes ps-sl-bat { 0%, 40%, 100% { transform: scale(1); } 7% { transform: scale(1.065); } 14% { transform: scale(.985); } 21% { transform: scale(1.04); } 30% { transform: scale(1); } }
+@keyframes ps-sl-lueur { 0%, 45%, 100% { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) drop-shadow(0 0 4px rgba(224,40,74,.35)); }
+  8% { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) drop-shadow(0 0 15px rgba(255,80,110,.95)); } 22% { filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)) drop-shadow(0 0 11px rgba(255,80,110,.7)); } }
+.fx-cv { position: absolute; pointer-events: none; z-index: 2; }
+
+/* --- badges de titre --- */
+@property --tb-ang { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.tb { --h: 22px; --fs: 10px; --ic: 13px; position: relative; display: inline-flex; align-items: center; gap: .5em; height: var(--h); padding: 0 .9em 0 .7em; margin-left: 8px;
+  border-radius: 999px; white-space: nowrap; isolation: isolate; overflow: hidden; vertical-align: middle; border: 1px solid transparent; max-width: 100%;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c1) 13%, #0B0D14), color-mix(in srgb, var(--c2) 16%, #0B0D14)) padding-box,
+              linear-gradient(90deg, color-mix(in srgb, var(--c1) 70%, transparent), color-mix(in srgb, var(--c2) 85%, transparent)) border-box;
+  box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--c2) 60%, transparent); }
+.tb-m { --h: 28px; --fs: 11.5px; --ic: 15px; }
+.tb-l { --h: 36px; --fs: 13.5px; --ic: 18px; padding: 0 1.1em 0 .85em; margin-left: 0; }
+.tb-ic { width: var(--ic); height: var(--ic); flex: none; color: var(--c2); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c2) 70%, transparent)); }
+.tb-ic svg { display: block; width: 100%; height: 100%; }
+.tb-tx { font: 800 var(--fs)/1.5 Sora, system-ui, sans-serif; padding-top: .12em; letter-spacing: .09em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis;
+  background: linear-gradient(90deg, var(--c1), var(--c2), var(--c3, var(--c1))); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tb::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.28) 48%, rgba(255,255,255,.05) 56%, transparent 64%); background-size: 280% 100%; background-position: 120% 0;
+  animation: tb-reflet var(--rf, 9s) ease-in-out infinite; animation-delay: var(--rd, 0s); }
+@keyframes tb-reflet { 0%, 72% { background-position: 120% 0; } 100% { background-position: -40% 0; } }
+.tb:hover::after { animation-duration: 1.6s; }
+.tb-legendaire { border-width: 1.5px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--mk) 70%, #06081A), color-mix(in srgb, var(--mk) 40%, #06081A)) padding-box,
+              conic-gradient(from var(--tb-ang), var(--c1), var(--c2), var(--c3), var(--c2), var(--c1)) border-box;
+  animation: tb-tourne 5s linear infinite; box-shadow: 0 0 18px -2px color-mix(in srgb, var(--c2) 45%, transparent), 0 0 26px -6px color-mix(in srgb, var(--c3) 60%, transparent); }
+.tb-legendaire .tb-tx, .tb-evenement .tb-tx { animation: tb-coule 4s ease-in-out infinite alternate; }
+@keyframes tb-tourne { to { --tb-ang: 360deg; } }
+@keyframes tb-coule { to { background-position: 100% 0; } }
+.tb-eti { position: absolute; z-index: 3; width: 5px; height: 5px; pointer-events: none; background: #fff;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: 0; animation: tb-scint 2.8s ease-in-out infinite; }
+.tb-l .tb-eti { width: 7px; height: 7px; }
+@keyframes tb-scint { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 45% { opacity: 1; transform: scale(1) rotate(45deg); } 60% { opacity: .2; } }
+.tb-saison { background: linear-gradient(180deg, var(--c1) 0%, var(--c2) 52%, var(--c3) 100%) padding-box, linear-gradient(180deg, rgba(255,255,255,.9), color-mix(in srgb, var(--c3) 80%, #000)) border-box;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(0,0,0,.25), 0 4px 16px -4px color-mix(in srgb, var(--c2) 70%, transparent); }
+.tb-saison .tb-tx { background: none; color: var(--grav, #3A2400); text-shadow: 0 1px 0 rgba(255,255,255,.45); }
+.tb-saison .tb-ic { color: var(--grav, #3A2400); filter: drop-shadow(0 1px 0 rgba(255,255,255,.45)); }
+.tb-saison::after { background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.75) 48%, transparent 58%); background-size: 280% 100%; --rf: 5s; }
+.tb-conf { position: absolute; z-index: 1; width: 3px; height: 5px; border-radius: 1px; top: -6px; opacity: .85; animation: tb-tombe linear infinite; pointer-events: none; }
+.tb-l .tb-conf { width: 4px; height: 7px; }
+@keyframes tb-tombe { to { transform: translateY(calc(var(--h) + 12px)) rotate(400deg); } }
+.tb-beta { border-style: dashed; border-color: color-mix(in srgb, var(--c1) 60%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--c1) 10%, #0B0D14), color-mix(in srgb, var(--c2) 12%, #0B0D14)); }
+.tb-beta .tb-tx { font-style: italic; letter-spacing: .06em; }
+.pod-titre { margin-top: 3px; } .pod-titre .tb { margin-left: 0; }
+.pod-name .ps-w { max-width: 100%; }
+.pod-name:has(.fx-sl), .pod-name:has(.fx-gm) { overflow: visible; } /* eclairs et etoiles autour du pseudo */
+/* banniere de profil : le badge remplace le titre en texte */
+.sb1 .sb1-titre.sb1-titre-badge { letter-spacing: 0; text-transform: none; text-shadow: none; }
+.sb1 .sb1-titre.sb1-titre-badge::before, .sb1 .sb1-titre.sb1-titre-badge::after { display: none; }
+.sb1 .sb1-titre-badge .tb { margin-left: 0; }
+
+/* --- Mon joueur : apercus et choix de la couleur --- */
+.inv-apercus { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.inv-apercu-site .inv-apercu-ligne { text-shadow: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; font: 800 19px Sora, sans-serif; }
+.inv-apercu-site .tb { margin-left: 0; }
+.aj { font: 800 19px Manrope, sans-serif; }
+.aj-b { position: relative; display: inline-block; }
+.aj-mk { position: absolute; left: 0; right: 0; top: .12em; bottom: .06em; pointer-events: none; }
+.coul-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+.coul-carte { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px 9px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--text); cursor: pointer; font: inherit; min-width: 0; transition: border-color .15s, transform .15s; }
+.coul-carte:hover:not(:disabled) { border-color: rgba(214, 180, 110, .5); transform: translateY(-1px); }
+.coul-carte.on { border-color: rgba(214, 180, 110, .7); box-shadow: inset 0 0 0 1px rgba(214, 180, 110, .25); }
+.coul-carte.lock { opacity: .45; cursor: default; filter: grayscale(.6); }
+.coul-nom { font: 800 17px Sora, sans-serif; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coul-rang { font: 700 10.5px Manrope, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.coul-carte.on .coul-rang { color: var(--gold2); }
+@media (max-width: 620px) { .inv-apercus { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .fx-maitre, .fx-gm, .fx-sl, .fx-maitre::after, .fx-gm::before, .fx-gm::after, .tb, .tb::after, .tb-tx, .tb-eti, .tb-conf { animation: none !important; }
+  .fx-cv, .tb-eti, .tb-conf { display: none; }
+}
+
   /* 28/12 : classement Ranked plus compact (le texte « 102 pts avant Grand Maître » et les titres poussaient le tableau hors de l'écran) */
   .ranktable td { padding: 11px 10px; }
   .ranktable .ptsbar { min-width: 120px; max-width: 165px; }

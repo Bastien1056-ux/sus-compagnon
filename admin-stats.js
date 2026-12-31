@@ -77,7 +77,7 @@
   const tailleOk = (g, t) => { const n = g.joueurs.length; return !t || (t === "ranked" ? n >= 10 && n <= 12 : t === "petit" ? n < 10 : n > 12); };
   const tranche = n => n < 10 ? "Moins de 10" : n > 12 ? "Plus de 12" : n + " joueurs";
   const TYPES = { toutes: "Classées et amicales", classees: "Classées seulement", amicales: "Amicales seulement" };
-  const VUES = { roles: "Rôles", mecaniques: "Capacités des rôles", imposteurs: "Imposteurs & sabotages", modifs: "Modificateurs", statuts: "Statuts", versions: "Par patch", parties: "Parties" };
+  const VUES = { roles: "Rôles", mecaniques: "Capacités des rôles", imposteurs: "Imposteurs & sabotages", modifs: "Modificateurs", statuts: "Statuts", versions: "Par patch", parties: "Parties", classements: "Vanilla / avec rôles" };
   const VUES_ROLES = new Set(["roles", "modifs", "statuts"]);
   // Version SusMod de la partie ("?" = AideFantomes, avant SusMod 0.5) et comparaison de versions "0.7.1".
   const version = g => g.susmod || "?";
@@ -120,7 +120,7 @@
 
   let cache = null; // { d, parties, points, jour, at }
   const f = { periode: "tout", type: "toutes", carte: "", taille: "", prereglage: "", patch: { mode: "", a: "", b: "" }, comparer: false, vue: "roles", tri: "n", asc: false, detail: null,
-    tris: { versions: { k: "ver", asc: false }, parties: { k: "date", asc: false }, imp: { k: "n", asc: false }, sab: { k: "n", asc: false } } };
+    tris: { versions: { k: "ver", asc: false }, parties: { k: "date", asc: false }, imp: { k: "n", asc: false }, sab: { k: "n", asc: false }, clV: { k: "pts", asc: false }, clM: { k: "pts", asc: false } } };
 
   async function charger(force) {
     if (cache && !force) return cache;
@@ -378,7 +378,7 @@
         <div class="card"><h2>Camps gagnants par semaine</h2>${tableSemainesCamps(t)}</div>
       </div>
       <div class="toolbar st-vue">${seg("st-vue", VUES, f.vue)}<span class="muted small">${AIDE_VUE[f.vue] || ""}</span></div>
-      ${VUES_ROLES.has(f.vue) ? tableau(A, B) : f.vue === "mecaniques" ? vueMecaniques(A) : f.vue === "imposteurs" ? vueImposteurs(A) : f.vue === "versions" ? vueVersions(A) : vueParties(sel.parties, c)}
+      ${VUES_ROLES.has(f.vue) ? tableau(A, B) : f.vue === "mecaniques" ? vueMecaniques(A) : f.vue === "imposteurs" ? vueImposteurs(A) : f.vue === "versions" ? vueVersions(A) : f.vue === "classements" ? vueClassements(sel.parties, c) : vueParties(sel.parties, c)}
       <div id="st-detail"></div>`
       : `<div class="empty">Aucune partie avec ces filtres.</div>`}`;
 
@@ -468,6 +468,7 @@
     imposteurs: "Kills, sabotages et fins de partie des imposteurs. Clique un en-tête pour trier.",
     versions: "Une ligne par version de SusMod du host. Clique une ligne pour voir les rôles de ce patch seulement.",
     parties: "Toutes les parties des filtres. Clique un en-tête pour trier (ex. par patch).",
+    classements: "Parties CLASSÉES des filtres, séparées : Ranked vanilla (préréglage V) et Ranked avec rôles. Points = vrais points gagnés dans ces parties (×0,75 et série max ×2 déjà appliqués en vanilla).",
   };
 
   /** Tableau triable : cols = [{ c, t, v(ligne), f?, texte?, info?, cls?(valeur) }], tri gardé dans f.tris[nom]. */
@@ -606,6 +607,58 @@
     const MAX = 400;
     const liste = parties.length > MAX ? [...parties].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, MAX) : parties;
     return `${tableTri("parties", cols, liste)}${parties.length > MAX ? `<p class="muted small">Seulement les ${MAX} plus récentes sur ${parties.length} : affine avec les filtres.</p>` : ""}`;
+  }
+
+  // ------------------------------------------------------------ 30/12/2026 : Ranked vanilla contre Ranked avec rôles
+  /** Deux classements séparés (vanilla / avec rôles) sur les parties classées des filtres, + comparaison des deux modes. */
+  function vueClassements(parties, c) {
+    const modes = { V: { nom: "Ranked vanilla", parties: 0, camp: { crew: 0, imp: 0, solo: 0 }, pts: 0, ptsN: 0, joueurs: new Map() },
+                    M: { nom: "Ranked avec rôles", parties: 0, camp: { crew: 0, imp: 0, solo: 0 }, pts: 0, ptsN: 0, joueurs: new Map() } };
+    for (const g of parties) {
+      if (g.ranked !== true) continue;
+      const m = modes[R.isVanilla && R.isVanilla(g) ? "V" : "M"];
+      m.parties++;
+      if (m.camp[g.camp] != null) m.camp[g.camp]++;
+      for (const j of g.joueurs) {
+        const gp = c.points.get(g.id + "|" + j.uid);
+        let p = m.joueurs.get(j.uid);
+        if (!p) { p = { uid: j.uid, nom: j.nom, hex: j.hex, n: 0, w: 0, pts: 0, serie: 0, serieMax: 0 }; m.joueurs.set(j.uid, p); }
+        p.nom = j.nom; p.hex = j.hex; p.n++;
+        if (j.gagne) { p.w++; p.serie++; p.serieMax = Math.max(p.serieMax, p.serie); } else p.serie = 0;
+        if (gp) { p.pts += gp.total; m.pts += gp.total; m.ptsN++; }
+      }
+    }
+    const V = modes.V, M = modes.M;
+    const moy = m => m.ptsN ? m.pts / m.ptsN : null;
+    const ratio = moy(V) != null && moy(M) ? moy(V) / moy(M) : null;
+    const ligne = (t, fv, fm) => `<tr><td class="left">${t}</td><td>${fv}</td><td>${fm}</td></tr>`;
+    const comp = `<div class="card"><h2>Comparaison des deux modes</h2><div class="scroll"><table class="st-table"><thead><tr><th class="left"></th><th>Vanilla</th><th>Avec rôles</th></tr></thead><tbody>
+      ${ligne("Parties classées", V.parties, M.parties)}
+      ${ligne("Joueurs différents", V.joueurs.size, M.joueurs.size)}
+      ${ligne("Points moyens par joueur et par partie", fSigne(moy(V)), fSigne(moy(M)))}
+      ${ligne('<span style="color:var(--crew)">Victoires des équipiers</span>', fPct(pct(V.camp.crew, V.parties)), fPct(pct(M.camp.crew, M.parties)))}
+      ${ligne('<span style="color:var(--imp)">Victoires des imposteurs</span>', fPct(pct(V.camp.imp, V.parties)), fPct(pct(M.camp.imp, M.parties)))}
+      ${ligne('<span style="color:var(--solo)">Victoires solo / couple</span>', fPct(pct(V.camp.solo, V.parties)), fPct(pct(M.camp.solo, M.parties)))}
+      </tbody></table></div>
+      <p class="muted small">${ratio == null ? "Pas encore assez de parties dans les deux modes pour comparer."
+        : `Le vanilla rapporte <b>${NF1.format(ratio)} ×</b> les points du mode avec rôles (coef ×${String(R.VANILLA_COEF).replace(".", ",")} déjà compris). Autour de 1 = équilibré ; au-dessus de 1,1 = le vanilla est plus rentable, baisser le coef ; en dessous de 0,9 = le monter.`}
+      ${V.parties && V.parties < 30 ? " Moins de 30 parties vanilla : chiffres encore peu fiables." : ""}</p></div>`;
+    const cols = [
+      { c: "rang", t: "#", v: p => p._rang },
+      { c: "nom", t: "Joueur", v: p => p.nom, texte: true, h: p => `<span class="dot" style="background:${esc(p.hex || "#888")}"></span>${esc(p.nom)}` },
+      { c: "pts", t: "Points", v: p => p.pts, f: fSigne },
+      { c: "n", t: "Parties", v: p => p.n },
+      { c: "moy", t: "Pts / partie", v: p => p.n ? p.pts / p.n : null, f: fSigne },
+      { c: "w", t: "Victoires", v: p => pct(p.w, p.n), f: fPct },
+      { c: "serie", t: "Meilleure série", v: p => p.serieMax },
+    ];
+    const table = (nom, m) => {
+      const l = [...m.joueurs.values()].sort((a, b) => b.pts - a.pts);
+      l.forEach((p, i) => { p._rang = i + 1; });
+      return `<div class="card"><h2>${esc(m.nom)} <span class="muted small">${m.parties} parties</span></h2>${l.length ? tableTri(nom, cols, l) : `<div class="empty">Aucune partie classée dans ce mode avec ces filtres.</div>`}</div>`;
+    };
+    return `${comp}<div class="grid2">${table("clV", V)}${table("clM", M)}</div>
+      <p class="muted small">Les deux tableaux ne sont pas le classement officiel : un joueur n'a qu'un seul classement (les deux modes s'additionnent). Ils servent à voir les différences. Les séries de victoires du classement officiel continuent d'un mode à l'autre.</p>`;
   }
 
   // ------------------------------------------------------------ détail d'un rôle

@@ -138,14 +138,15 @@ ${o.titre ? `<div class="sb1-titre">${esc(o.titre)}</div>` : ""}
 ${o.passe ? `<div class="sb1-passe">${ico(o.passe.nom, 20)}<span>${esc(o.passe.saison)} : ${esc(o.passe.nom)}</span></div>` : ""}</div></div>`;
     const box = el.querySelector(".sb1"), cv = box.querySelector("canvas"), ctx = cv.getContext("2d");
     const scene = fab(U, o); // o : options de la banniere (ex. rang, pour les couleurs de l'aurore)
-    const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // o.fixe (1.0, launcher « Bannieres animees : non ») : image fixe, comme « animations reduites »
+    const calme = !!o.fixe || matchMedia("(prefers-reduced-motion: reduce)").matches;
     let W = 0, H = 0, D = 1, px = 0, py = 0, tx = 0, ty = 0, vis = true, raf = 0, last = 0, pret = false;
     function build() {
       const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return;
       D = Math.min(devicePixelRatio || 1, 2); W = r.width; H = r.height; cv.width = Math.round(W * D); cv.height = Math.round(H * D);
       ctx.setTransform(D, 0, 0, D, 0, 0);
       scene.build(ctx, W, H, D, W / H < 1.6); pret = true;
-      if (calme) frame(performance.now(), true);
+      if (calme) { frame(performance.now(), true); [250, 900, 2500].forEach(ms => setTimeout(() => { if (cv.isConnected) frame(performance.now(), true); }, ms)); } // images chargees apres coup
     }
     function frame(ms, fixe) {
       if (!pret) return;

@@ -8,16 +8,21 @@
  *  - Rangs (Cuivre -> Sus Legende) : a la FIN de la saison seulement, la banniere du rang FINAL (joueur classe).
  *  - Champions top 1 / 2 / 3 : a la fin de la saison, les 3 premiers joueurs classes.
  *  - Legendaires (5) : succes legendaires de la saison (joueurs lies seulement, comme les succes).
+ *  - Exclusive « Laboratoire cryogenique » : les 3 champions de la beta (liste fixe BETA_TOP3, decision de l'utilisateur
+ *    du 31/12/2026), lies ou non, des la 1.0 et pour toujours.
  *  - Tout le monde a une banniere s'il en a debloque une ; les joueurs lies CHOISISSENT la leur dans « Mon joueur »
  *    (sinon, ou si la banniere choisie n'est plus debloquee : la plus rare, toute seule).
  *
- * Calcul pur : debloquees({ joue, lie, jour, succes, final, saisonFinie }) -> Set d'identifiants ; choisir(set, equipee) -> id | null.
+ * Calcul pur : debloquees({ uid, joue, lie, jour, succes, final, saisonFinie }) -> Set d'identifiants ; choisir(set, equipee) -> id | null.
  * Partie navigateur seulement : charger(id) charge le moteur + la scene (dossier bannieres/), monter(el, id, opts).
  */
 (function (root) {
   "use strict";
   const SAISON = { id: "s1", nom: "Saison 1 · Grand Froid", debut: "2027-01-01", fin: "2027-01-31", milieu: "2027-01-15T12:00:00.000Z" };
   const NOUVEL_AN = "2026-12-31"; // jour (Paris) ou la banniere Nouvel An se debloque pour les joueurs lies
+  // Top 3 de la beta (uid -> place) : Ano 1er, Oropo 2e, QueeNGaZa 3e (choix de l'utilisateur, 31/12/2026).
+  // Les pseudos graves sur les cuves sont dans la scene (scene-champions-beta.js, DEFAUT) : les changer ensemble.
+  const BETA_TOP3 = Object.freeze({ "b6c02d054299": 1, "8e49d6816212": 2, "4a4d81079cb7": 3 });
 
   // ordre d'affichage ; prio = ordre de choix automatique (plus grand = plus rare)
   const CATALOGUE = [
@@ -31,6 +36,7 @@
     { id: "leg-hiver", nom: "Hiver sans fin", type: "legendaire", succes: "hiver-sans-fin", scene: "leg-hiver", classe: "sb1-img", prio: 32, texte: "Succès légendaire : gagner 10 parties d'affilée." },
     { id: "leg-trilogie", nom: "Trilogie du froid", type: "legendaire", succes: "trilogie-du-froid", scene: "leg-trilogie", classe: "sb1-img", prio: 33, texte: "Succès légendaire : gagner 5 fois avec chacun des 3 rôles du thème." },
     { id: "leg-maitre", nom: "Maître du Grand Froid", type: "legendaire", succes: "maitre-du-grand-froid", scene: "leg-maitre", classe: "sb1-img", prio: 40, texte: "Succès légendaire : débloquer tous les succès épiques et légendaires." },
+    { id: "beta-labo", nom: "Laboratoire cryogénique", type: "exclusif", scene: "champions-beta", classe: "sb1-img", prio: 45, texte: "Exclusive : les 3 champions de la bêta (Ano, Oropo, QueeNGaZa)." },
     { id: "champion-3", nom: "Bouclier gelé", type: "champion", place: 3, scene: "champion-3", classe: "sb1-img", prio: 50, texte: "Finir 3e de la Saison 1." },
     { id: "champion-2", nom: "Épée de givre", type: "champion", place: 2, scene: "champion-2", classe: "sb1-img", prio: 51, texte: "Finir 2e de la Saison 1." },
     { id: "champion-1", nom: "Trône de glace", type: "champion", place: 1, scene: "champion-1", classe: "sb1-img", prio: 52, texte: "Finir 1er de la Saison 1." },
@@ -38,6 +44,7 @@
   const TYPES = {
     evenement: { nom: "Événement", couleur: "#FF9FD8" }, saison: { nom: "Saison", couleur: "#7CC8FF" }, rang: { nom: "Rang de fin de saison", couleur: "#D6B46E" },
     legendaire: { nom: "Légendaire", couleur: "#F2C14E" }, champion: { nom: "Champion", couleur: "#FF6B7A" },
+    exclusif: { nom: "Exclusive", couleur: "#B98CFF" },
   };
   const PAR_ID = new Map(CATALOGUE.map(b => [b.id, b]));
   const ID_VALIDE = /^[a-z0-9-]{1,40}$/;
@@ -51,6 +58,7 @@
     const out = new Set();
     o = o || {};
     if (o.joue) out.add("aurore");
+    if (typeof o.uid === "string" && Object.prototype.hasOwnProperty.call(BETA_TOP3, o.uid)) out.add("beta-labo");
     if (o.lie && typeof o.jour === "string" && o.jour >= NOUVEL_AN) out.add("nouvel-an");
     const faits = new Set((o.succes || []).filter(a => a && a.fait).map(a => a.id));
     for (const b of CATALOGUE) {
@@ -80,13 +88,13 @@
     return { rang: l.rang || (l.rank && l.rank.name) || null, place: i + 1 };
   }
 
-  const api = { SAISON, NOUVEL_AN, CATALOGUE, TYPES, PAR_ID, ID_VALIDE, debloquees, choisir, finalDe };
+  const api = { SAISON, NOUVEL_AN, BETA_TOP3, CATALOGUE, TYPES, PAR_ID, ID_VALIDE, debloquees, choisir, finalDe };
 
   // ---------------------------------------------------------------- navigateur : chargement a la demande
   if (typeof document !== "undefined") {
     const BASE = "bannieres/";
     // remplace a la publication (outils/preparer-site.mjs) par { "fichier": "empreinte" } pour vider les caches
-    const V = {"banniere-s1.js":"5de05a0803","scene-argent.js":"179763c0ff","scene-aurore.js":"cb60d90d63","scene-bronze.js":"06e639f72a","scene-champion-1.js":"f3bac6c1f0","scene-champion-2.js":"2467ac3955","scene-champion-3.js":"29e544f828","scene-cuivre.js":"94af618aac","scene-diamant.js":"84b0f9606f","scene-grand-maitre.js":"2d22335273","scene-leg-avalanche.js":"c320e3cd47","scene-leg-ere.js":"63e1acec26","scene-leg-hiver.js":"7fdb7320c2","scene-leg-maitre.js":"215a35496a","scene-leg-trilogie.js":"73ad52482e","scene-maitre.js":"77dbdb7901","scene-nouvel-an.js":"02b0d5917e","scene-or.js":"31f4a6a8d7","scene-platine.js":"07839114d2","scene-sus-legende.js":"fcd7ca1c90"};
+    const V = {"banniere-s1.js":"7085dda9bc","scene-argent.js":"179763c0ff","scene-aurore.js":"cb60d90d63","scene-bronze.js":"06e639f72a","scene-champion-1.js":"f3bac6c1f0","scene-champion-2.js":"2467ac3955","scene-champion-3.js":"29e544f828","scene-champions-beta.js":"b570627836","scene-cuivre.js":"94af618aac","scene-diamant.js":"84b0f9606f","scene-grand-maitre.js":"2d22335273","scene-leg-avalanche.js":"c320e3cd47","scene-leg-ere.js":"63e1acec26","scene-leg-hiver.js":"7fdb7320c2","scene-leg-maitre.js":"215a35496a","scene-leg-trilogie.js":"73ad52482e","scene-maitre.js":"77dbdb7901","scene-nouvel-an.js":"02b0d5917e","scene-or.js":"31f4a6a8d7","scene-platine.js":"07839114d2","scene-sus-legende.js":"fcd7ca1c90"};
     const enCours = new Map();
     const script = f => {
       if (enCours.has(f)) return enCours.get(f);

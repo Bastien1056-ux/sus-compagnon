@@ -1,0 +1,85 @@
+/* Sus Compagnon - pages affichees dans le Sus Launcher (1.0). Fond transparent : le launcher dessine son propre fond. */
+html, body.lch { background: transparent !important; margin: 0; padding: 0; }
+html.sans-defil, html.sans-defil body.lch { overflow: hidden; } /* top 5 et accueil : le launcher ajuste la taille ; le casier defile */
+body.lch::-webkit-scrollbar { width: 8px; } body.lch::-webkit-scrollbar-thumb { background: #2B3040; border-radius: 4px; }
+body.lch::before, body.lch::after { display: none !important; }
+.lch { color: #ECEEF4; font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.lch .titre { font-family: "Bahnschrift SemiBold", "Segoe UI Semibold", Sora, sans-serif; font-weight: 600; }
+.lch .muet { color: #646C80; font-size: 12px; }
+.lch-ent { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; letter-spacing: .12em; color: #9CA3B5; margin: 0 0 12px; }
+.lch-ent small { letter-spacing: 0; color: #646C80; font-size: 11.5px; }
+
+/* ---- top 5 / podium */
+.lch-top { display: flex; flex-direction: column; gap: 7px; padding-right: 2px; }
+#lch { box-sizing: border-box; width: 100%; }
+body.lch { min-width: 0 !important; max-width: none !important; }
+.tc { position: relative; height: 72px; border-radius: 12px; overflow: hidden; border: 1px solid #2B3040; background: #0E1016; cursor: pointer; }
+.tc.p1 { height: 90px; border-color: rgba(214, 180, 110, .6); box-shadow: 0 0 0 1px rgba(214, 180, 110, .15), 0 10px 24px -12px rgba(214, 180, 110, .5); }
+.tc.pod { height: 118px; } .tc.pod.p1 { height: 136px; }
+.tc .ban { position: absolute; inset: 0; }
+.tc .ban .sb1-in, .tc .ban .sb1-veil, .tc .ban .sb1-passe { display: none !important; }
+.tc .voile { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(6,8,14,.86) 0%, rgba(6,8,14,.5) 42%, rgba(6,8,14,0) 75%, rgba(6,8,14,.45) 100%); }
+.tc .txt { position: absolute; inset: 0; display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 0 14px 0 12px; pointer-events: none; }
+.tc.pod .txt { grid-template-columns: 1fr auto; align-items: end; padding-bottom: 12px; }
+.tc .num { font-size: 17px; color: #9CA3B5; text-align: center; }
+.tc.p1 .num { color: #D6B46E; font-size: 20px; }
+.tc .qui { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tc .place { font-size: 11px; letter-spacing: .14em; color: #F2DDA7; }
+.tc .nom { font: 600 17px "Bahnschrift SemiBold", "Segoe UI Semibold", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
+.tc.p1 .nom { font-size: 20px; }
+.tc .nom .ps { font: inherit; }
+.tc .tb { margin-left: 0; --h: 18px; --fs: 8.5px; --ic: 10px; align-self: flex-start; }
+.tc .rg { font-size: 11px; color: #c9cfdb; }
+.tc .pts { text-align: right; font: 600 15px "Bahnschrift SemiBold", sans-serif; color: #F2DDA7; text-shadow: 0 1px 4px #000; }
+.tc .pts small { display: block; color: #8b93a6; font-size: 10.5px; }
+.lch-vide { color: #646C80; padding: 6px 2px; }
+
+/* ---- casier */
+.cas { padding: 16px 20px 22px; }
+.cas h5 { margin: 18px 0 8px; font-size: 11.5px; letter-spacing: .12em; color: #9CA3B5; }
+.cas-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cas-tete b { font-size: 18px; }
+.cas-tete span { display: block; color: #646C80; font-size: 12px; margin-top: 2px; }
+.cas-lien { background: none; border: 0; color: #D6B46E; cursor: pointer; font: inherit; font-size: 12px; padding: 0; text-decoration: underline; }
+.cas-ban { border-radius: 12px; overflow: hidden; border: 1px solid #2B3040; }
+.cas-bans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.cas-bans button { font: 600 11.5px "Segoe UI", sans-serif; padding: 7px 8px; border-radius: 8px; border: 1px solid #20242F; background: #12141C; color: #cfd4e0; cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cas-bans button.on { border-color: #D6B46E; color: #fff; }
+.cas-bans button:disabled { opacity: .4; cursor: default; }
+.cas .coul-grille { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.cas .coul-carte { padding: 9px 4px 7px; } .cas .coul-nom { font-size: 14px; } .cas .coul-rang { font-size: 9px; }
+.cas-tits { display: flex; flex-direction: column; gap: 6px; }
+.cas-tit { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid #20242F; background: #12141C; }
+.cas-tit.on { border-color: rgba(214, 180, 110, .6); }
+.cas-tit .tb { margin-left: 0; }
+.cas-tit button, .cas-bt { font: 600 12px "Segoe UI", sans-serif; padding: 6px 12px; border-radius: 8px; border: 1px solid #8E6E35; background: rgba(214, 180, 110, .12); color: #F2DDA7; cursor: pointer; white-space: nowrap; }
+.cas-tit button:disabled, .cas-bt:disabled { opacity: .5; }
+.cas-eq { font-size: 11px; color: #F2DDA7; }
+.cas-msg { min-height: 18px; margin-top: 10px; font-size: 12px; color: #9CA3B5; }
+.cas-msg.err { color: #F0525F; } .cas-msg.ok { color: #3DBE8B; }
+.cas-lier input { width: 100%; box-sizing: border-box; margin-top: 10px; font: 700 22px "Bahnschrift SemiBold", sans-serif; letter-spacing: .3em; text-transform: uppercase; text-align: center;
+  padding: 10px; border-radius: 10px; border: 1px solid #2B3040; background: #0C0E14; color: #F2DDA7; }
+.cas-lier p { color: #9CA3B5; line-height: 1.5; margin: 8px 0 0; }
+.cas .inv-apercus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cas .aj { white-space: nowrap; font-size: 15px; overflow: hidden; }
+.cas .inv-apercu-site .inv-apercu-ligne { font-size: 15px; }
+
+/* ---- ecran d'accueil */
+.acc { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse 80% 70% at 50% 30%, #14233a, #0a0d16 70%, #05060a) !important; }
+.acc .aur { position: absolute; inset: 0; background: radial-gradient(ellipse 45% 30% at 30% 0, rgba(124,242,200,.25), transparent 70%), radial-gradient(ellipse 45% 30% at 70% 0, rgba(181,124,255,.2), transparent 70%); }
+.acc .bloc { position: relative; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: acc-monte 1s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes acc-monte { from { opacity: 0; transform: translateY(18px); } }
+.acc .s1 { font-size: 13px; letter-spacing: .3em; color: #9FDBFF; }
+.acc h1 { margin: 0; font-size: 52px; line-height: 1; background: linear-gradient(180deg, #fff 20%, #D8F1FF 55%, #9FDBFF); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 20px rgba(159,219,255,.35)); }
+.acc h1 em { font-style: normal; background: linear-gradient(180deg, #FFF3C4, #D6B46E 70%); -webkit-background-clip: text; background-clip: text; }
+.acc p { margin: 4px 0 0; color: #9CA3B5; font-size: 14px; }
+.skins { display: flex; gap: 18px; margin: 22px 0 10px; }
+.skin { display: flex; flex-direction: column; align-items: center; gap: 8px; animation: acc-monte 1s cubic-bezier(.2,.8,.2,1) both; }
+.skin:nth-child(2) { animation-delay: .15s; } .skin:nth-child(3) { animation-delay: .3s; }
+.skin .vue { position: relative; width: 210px; height: 250px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(159,219,255,.35); box-shadow: 0 20px 40px -10px rgba(0,0,0,.7), 0 0 30px -8px var(--c); background: #0E1016; }
+.skin .vue video { position: absolute; max-width: none; }
+.skin .vue::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 60%, rgba(5,8,14,.7)); }
+.skin b { font-size: 16px; color: var(--c); } .skin small { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: #646C80; margin-top: -6px; }
+.acc-bt { margin-top: 14px; min-width: 170px; padding: 12px 26px; border-radius: 10px; border: 0; font: 600 16px "Bahnschrift SemiBold", sans-serif; letter-spacing: .08em; color: #1a1408; cursor: pointer;
+  background: linear-gradient(180deg, #F2DDA7, #D6B46E 55%, #B8944E); box-shadow: 0 8px 24px -8px rgba(214,180,110,.6), inset 0 1px 0 rgba(255,255,255,.5); }
+.calme .acc .bloc, .calme .skin { animation: none; }

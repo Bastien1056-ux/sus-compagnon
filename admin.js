@@ -104,7 +104,7 @@
   // ------------------------------------------------------------ rotation Ranked (21/12/2026)
   // Jusqu'a 3 prereglages actifs (A, B, C) avec un poids. Le serveur en tire un au sort pour chaque partie classee
   // (fonction tirage) et SusMod 0.6.4 l'applique tout seul chez le host. bv.* et jeu.chat : identiques dans toute la rotation.
-  const LETTRES = ["A", "B", "C"];
+  const LETTRES = ["A", "B", "C", "V"]; // 29/12/2026 : V = Ranked vanilla (jamais tire au sort, demande par le host)
   const joli = s => s.replace(/^Role/, "").replace(/^Mod(?=[A-Z])/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
   const resumeHtml = r => r ? `<div class="adm-meta">Rôles du mod : ${r.mod.length ? esc(r.mod.map(joli).join(", ")) : "aucun"}<br>Rôles du jeu : ${r.jeu.length ? esc(r.jeu.join(", ")) : "aucun"}</div>` : "";
   const poidsSelect = (v, attr) => `<select ${attr}>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${n === (v || 1) ? "selected" : ""}>poids ${n}</option>`).join("")}</select>`;
