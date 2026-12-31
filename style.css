@@ -704,3 +704,8 @@
 .top-line.ban-ligne { background-image: linear-gradient(90deg, rgba(14,16,23,.95) 0%, rgba(14,16,23,.8) 35%, rgba(14,16,23,.55) 75%, rgba(14,16,23,.5) 100%), var(--ban); background-size: 100% 100%, cover; background-position: 0 0, center 45%; background-repeat: no-repeat; }
 .top-line.ban-ligne:hover { background-image: linear-gradient(90deg, rgba(22,26,36,.9) 0%, rgba(22,26,36,.7) 35%, rgba(22,26,36,.42) 75%, rgba(22,26,36,.36) 100%), var(--ban); }
 .top-line.ban-ligne .pts { text-shadow: 0 1px 6px rgba(0,0,0,.85); }
+/* 31/12 : fiche ranked = banniere moins haute (le profil garde la grande) */
+.ban-courte .sb1 { aspect-ratio: 3.6 / 1; }
+.ban-courte .sb1 .sb1-av { width: clamp(52px, 10cqw, 92px); font-size: clamp(22px, 4.6cqw, 40px); }
+.ban-courte .sb1 .sb1-pseudo { font-size: clamp(26px, 6cqw, 50px); }
+@container (max-width: 560px) { .ban-courte .sb1 { aspect-ratio: 1.6 / 1; } }

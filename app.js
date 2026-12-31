@@ -859,7 +859,7 @@
     const banR = banAffichee(uid); // 31/12 : banniere en haut de la fiche ranked, comme sur le profil
     showSheet(`
       ${banR ? `<header class="ban-top"><h1 class="ban-h1">${esc(name)}</h1>${boutonsR}</header>
-        <div class="ban-zone" id="pban"></div><div class="sub ban-sub">${sousR}</div>`
+        <div class="ban-zone ban-courte" id="pban"></div><div class="sub ban-sub">${sousR}</div>`
       : `<header><span class="dot big" style="background:${esc(hex)}"></span>
         <div><h1 style="font-size:22px">${nomJ(uid, name)}${titreJ(uid, "m")} ${status}</h1>
         <div class="sub">${sousR}</div></div>
@@ -1051,11 +1051,11 @@
   }
 
   // ---------------------------------------------------------------- 1.0 : saison 1 « Grand Froid » (3 nouveaux rôles)
-  // Visibles dans le guide à partir du 1er janvier 2027 (heure de Paris), ou avec ?hiver=1 pour l'aperçu.
+  // Visibles dans le guide depuis la sortie de la 1.0 (31/12/2026, heure de Paris), ou avec ?hiver=1 pour l'aperçu.
   const SAISON1 = (() => {
     if (/[?&]hiver=1(&|$)/.test(location.search)) return true;
-    try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) >= "2027-01-01"; }
-    catch (e) { return new Date().toISOString().slice(0, 10) >= "2027-01-01"; }
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) >= "2026-12-31"; }
+    catch (e) { return new Date().toISOString().slice(0, 10) >= "2026-12-31"; }
   })();
   const S1_ROLES = {
     crew: ["Bonhomme de neige", "La première attaque contre lui échoue (kill, morsure du Vampire ou dévoration du Yéti, mais pas l'explosion du Kamikaze) : seul son attaquant voit un bouclier. Mais il fond : un peu plus tard, au hasard entre 10 et 15 secondes, il devient plus lent (20 % de vitesse en moins) jusqu'à la fin de la partie et reçoit un message. Ce délai empêche de deviner qui était à côté de lui au moment de l'attaque. La deuxième attaque le tue normalement.", true],
