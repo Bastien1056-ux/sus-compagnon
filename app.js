@@ -793,7 +793,13 @@
     }
     const counts = {};
     for (const p of placed) counts[p.rank.name] = (counts[p.rank.name] || 0) + 1;
+    // 31/12 (host) : a partir de la Saison 1, le podium officiel de la beta reste affiche sur le cote
+    const BT = (window.SusBannieres && SusBannieres.BETA_TOP3) || {};
+    const betaList = cur !== "2026-12" ? seasonFor("2026-12") : [];
+    const betaPod = Object.keys(BT).sort((a, b) => BT[a] - BT[b]).map(uid => betaList.find(p => p.uid === uid)).filter(Boolean);
+    const betaCard = betaPod.length ? `<div class="card"><h3>Podium de la saison bêta</h3>${betaPod.map((p, i) => `<div class="row click" data-uid="${esc(p.uid)}"><span class="who"><span class="rk rk${i + 1}" style="margin:0">${i + 1}</span>${avatar(p.name, p.hex, "sm")}${nomJ(p.uid, p.name)}</span><span>${badge(p.rank)} <span class="muted">· ${p.pts} pts</span></span></div>`).join("")}</div>` : "";
     const side = `
+      ${betaCard}
       ${promoCard("Héberge tes propres parties classées", "Sus Launcher installera le mod et le préréglage Ranked de la saison en un clic.")}
       <div class="card"><h3>Paliers</h3>${RANKS.slice().reverse().map(r => `<div class="tier" style="--rc:${r.color}">${SusRangs.icone(r.name, 26)}<span class="n">${esc(r.name)}</span>
           <span class="t">${r.ladder ? `top ${SusRanked.LEGEND_TOP} · ${SusRanked.LEGEND_MIN}+` : r.min === -Infinity ? "moins de 50" : r.min + "+"}</span><span class="c">${counts[r.name] || ""}</span></div>`).join("")}</div>
@@ -806,7 +812,7 @@
       <div class="toolbar">
         <select id="season" aria-label="Saison">${seasons.map(k => `<option value="${k}" ${k === seasonSel ? "selected" : ""}>${esc(seasonName(k))}${k === cur ? " (en cours)" : ""}</option>`).join("")}</select>
         ${viewSeg("rtab", RANKED_TABS, rankedTab)}
-        <span class="grow">Parties classées uniquement · <span style="color:var(--gold)">bêta</span> : les règles des points peuvent encore changer</span>
+        <span class="grow">Parties classées uniquement${SusRanked.seasonInfo(seasonSel).type === "mois" ? ` · <span style="color:var(--gold)">bêta</span> : les règles des points peuvent encore changer` : ""}</span>
       </div>
       <div class="layout-side"><div class="col-main">${pane}</div><aside class="col-side">${side}</aside></div>`;
     poserFonds(main); // 31/12 : bannieres du podium et du classement
