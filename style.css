@@ -677,3 +677,13 @@
   .ranktable .who { flex-wrap: wrap; row-gap: 4px; }
   .ranktable .who .titre-j { margin-left: 0; }
   @media (max-width: 1250px) { .ranktable th:nth-child(7), .ranktable td:nth-child(7) { display: none; } } /* colonne Forme cachée sur les écrans moyens */
+
+/* 31/12 : banniere pas encore debloquee = design cache */
+.ban-cache { aspect-ratio: 2.3 / 1; border-radius: 16px; display: grid; place-items: center; text-align: center; overflow: hidden; position: relative;
+  background: radial-gradient(ellipse 70% 90% at 50% 20%, rgba(159,219,255,.10), transparent 70%), repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 12px, transparent 12px 24px), linear-gradient(180deg, #111a2b, #070b14);
+  box-shadow: 0 0 0 1px var(--line2), inset 0 0 60px rgba(120,170,230,.08); }
+.ban-cache-in { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 8%; }
+.ban-cache-ico { font-size: 30px; filter: grayscale(.3) drop-shadow(0 4px 12px rgba(0,0,0,.6)); }
+.ban-cache b { font-family: Sora, system-ui, sans-serif; font-size: 18px; color: #DCE6F5; }
+.ban-cache-in span:last-child { color: var(--muted, #8b93a6); font-size: 13px; max-width: 46ch; }
+@media (max-width: 560px) { .ban-cache { aspect-ratio: 1.2 / 1; } }

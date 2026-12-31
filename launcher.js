@@ -120,7 +120,7 @@
       ${banInfo.choisie ? `<button class="cas-lien" data-ban="" style="margin-top:8px">Choix automatique (la plus rare)</button>` : ""}
       <h5 class="titre">COULEUR DU PSEUDO</h5>
       ${debl.length ? `<div class="coul-grille">${P.COULEURS.map(c => { const ok = debl.includes(c.id), on = ok && (c.id === "blanc" ? aff === null : c.id === aff);
-        return `<button class="coul-carte${on ? " on" : ""}${ok ? "" : " lock"}" ${ok ? `data-couleur="${esc(c.id)}"` : "disabled"}><span class="coul-nom">${c.id === "blanc" ? esc(nom) : P.htmlPseudo(nom, c.id)}</span><span class="coul-rang">${ok ? "" : "🔒 "}${esc(c.nom)}</span></button>`; }).join("")}</div>
+        return `<button class="coul-carte${on ? " on" : ""}${ok ? "" : " lock"}" ${ok ? `data-couleur="${esc(c.id)}"` : "disabled"}><span class="coul-nom">${c.id === "blanc" || !ok ? esc(nom) : P.htmlPseudo(nom, c.id)}</span><span class="coul-rang">${ok ? "" : "🔒 "}${esc(c.nom)}</span></button>`; }).join("")}</div>
         ${pseudo.choisie ? `<button class="cas-lien" data-couleur="" style="margin-top:8px">Choix automatique (la plus haute)</button>` : ""}`
       : `<p class="muet">Finis une saison classé pour débloquer la couleur de ton rang final (et celles des rangs en dessous).</p>`}
       <h5 class="titre">MES TITRES</h5>

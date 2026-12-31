@@ -1500,6 +1500,8 @@
         <div class="inv-apercu inv-apercu-site" aria-label="Aperçu sur le site"><div class="inv-apercu-lbl">Sur le site</div><div class="inv-apercu-ligne">${site}</div></div>
       </div>`;
   }
+  /** 31/12 : banniere pas encore debloquee = design cache (carte givree avec cadenas, nom et facon de la gagner). */
+  const banCachee = b => `<div class="ban-zone ban-cache" role="img" aria-label="Bannière cachée"><div class="ban-cache-in"><span class="ban-cache-ico" aria-hidden="true">🔒</span><b>Design caché</b><span>Débloque « ${esc(b.nom)} » pour la découvrir.</span></div></div>`;
   /** 1.0 : choix de la couleur du pseudo parmi celles debloquees (rang final des saisons terminees). */
   function choixCouleurs(nom, info) {
     const P = window.SusPseudos; if (!P) return "";
@@ -1509,7 +1511,7 @@
     const affichee = info.affichee === undefined ? P.effective(debl, choisie) : info.affichee;
     const carte = c => { const ok = debl.includes(c.id), on = ok && (c.id === "blanc" ? affichee === null : c.id === affichee);
       return `<button class="coul-carte${on ? " on" : ""}${ok ? "" : " lock"}" ${ok ? `data-couleur="${esc(c.id)}"` : "disabled"} title="${ok ? "" : "Finis une saison " + esc(c.nom) + " ou plus haut"}">
-        <span class="coul-nom">${c.id === "blanc" ? esc(nom) : P.htmlPseudo(nom, c.id)}</span><span class="coul-rang">${ok ? "" : `<span aria-hidden="true">🔒 </span>`}${esc(c.nom)}${on ? " · portée" : ""}</span></button>`; };
+        <span class="coul-nom">${c.id === "blanc" || !ok ? esc(nom) : P.htmlPseudo(nom, c.id)}</span><span class="coul-rang">${ok ? "" : `<span aria-hidden="true">🔒 </span>`}${esc(c.nom)}${on ? " · portée" : ""}</span></button>`; };
     return `<div class="coul-grille">${P.COULEURS.map(carte).join("")}</div>
       ${choisie ? `<button class="btn btn-ghost coul-auto" data-couleur="" style="margin-top:10px">Choix automatique (la plus haute)</button>` : `<p class="muted inv-note">Choix automatique : ta couleur la plus haute.</p>`}`;
   }
@@ -1585,17 +1587,17 @@
           <b>${debl.has(b.id) ? "" : `<span aria-hidden="true">🔒 </span>`}${esc(b.nom)}</b><span class="ban-txt">${esc(b.texte)}</span>${etat(b.id)}</button>`).join("")}</div></div>`;
     }).join("");
     box.innerHTML = `<h3>Ma bannière</h3>
-      <div class="ban-zone" id="ban-apercu"></div>
+      ${vueOk ? `<div class="ban-zone" id="ban-apercu"></div>` : banCachee(vue)}
       <div class="ban-legende"><b>${esc(vue.nom)}</b> · ${vueOk ? (banVue === affichee ? "affichée sur ton profil" : "débloquée") : "pas encore débloquée : " + esc(vue.texte.charAt(0).toLowerCase() + vue.texte.slice(1))}</div>
       <div class="ban-actions">
         ${vueOk && banVue !== affichee ? `<button class="btn btn-gold" id="ban-equiper">Afficher cette bannière</button>` : ""}
         ${choisie ? `<button class="btn btn-ghost" id="ban-auto">Choix automatique (la plus rare)</button>` : ""}
       </div>
       <p class="muted inv-note">${avant
-        ? "Les bannières de la Saison 1 se débloquent à partir du 1er janvier (et le Nouvel An, offert, dès le 31 décembre) : l'Aurore dès ta première partie, les légendaires avec les succès, les rangs et les champions à la fin de la saison (31 janvier). Tu peux déjà toutes les regarder."
+        ? "Les bannières de la Saison 1 se débloquent à partir du 1er janvier (et le Nouvel An, offert, dès le 31 décembre) : l'Aurore dès ta première partie, les légendaires avec les succès, les rangs et les champions à la fin de la saison (31 janvier). Leur design reste caché tant que tu ne les as pas débloquées."
         : "Ta bannière s'affiche en haut de ton profil du site, pour tout le monde. Les rangs et les champions se gagnent à la fin de la saison (rang final)."}</p>
       ${groupes}`;
-    banMonter(document.getElementById("ban-apercu"), banVue, Object.assign(banOpts(j.uid), S && S.byUid.get(j.uid) ? {} : { pseudo: j.nom || "Joueur" }));
+    if (vueOk) banMonter(document.getElementById("ban-apercu"), banVue, Object.assign(banOpts(j.uid), S && S.byUid.get(j.uid) ? {} : { pseudo: j.nom || "Joueur" }));
     box.querySelectorAll(".ban-carte").forEach(c => c.addEventListener("click", () => { banVue = c.dataset.ban; rendreBannieres(j, Object.assign({}, info, { choisie })); }));
     const envoyer = async id => {
       box.querySelectorAll(".ban-actions button").forEach(x => { x.disabled = true; });

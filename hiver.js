@@ -4,12 +4,12 @@
  *  - un voile d'hiver dessine en code : aurore boreale en rideaux en haut, montagnes enneigees sur plusieurs plans et sapins en bas, givre leger dans les coins ;
  *  - de la neige qui tombe doucement (petits flocons, quelques gros flous), sous la barre du haut et les fenetres ;
  *  - de temps en temps (toutes les 3 a 5 min), une grosse TEMPETE DE NEIGE d'environ 14 s (apercu rapide : ?tempete=1).
- * Actif pendant la saison 1 (1er au 31 janvier 2027, heure de Paris), ou avec ?hiver=1 pour l'apercu.
+ * Actif de la sortie de la 1.0 (31/12/2026) a la fin de la saison 1 (31 janvier 2027, heure de Paris), ou avec ?hiver=1 pour l'apercu.
  * « Réduire les animations » : voile seul, pas de neige. Lien « Neige : oui / non » en bas de page (memorise).
  */
 (function () {
   "use strict";
-  var DEBUT = "2027-01-01", FIN = "2027-01-31";
+  var DEBUT = "2026-12-31", FIN = "2027-01-31"; // 31/12 : la neige commence avec la sortie de la 1.0 (demande de l'utilisateur)
   function jourParis() {
     try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
     catch (e) { return new Date().toISOString().slice(0, 10); }
