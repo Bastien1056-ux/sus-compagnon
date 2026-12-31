@@ -492,6 +492,59 @@
     } catch (e) { console.warn("bannière :", e.message); el.innerHTML = `<div class="ban-err">Bannière indisponible pour le moment.</div>`; }
   }
 
+  // 31/12 : bannieres en FOND du podium (animees) et des lignes du classement (image fixe, calculee une fois par banniere).
+  let fondsInst = [];
+  function fondsStop() { for (const i of fondsInst) { try { i.detruire(); } catch (e) { /* deja retiree */ } } fondsInst = []; }
+  const FONDS_IMG = new Map(); // "id|rang" -> Promise<url d'image | null>
+  function fondImage(id, rang) {
+    const cle = id + "|" + (rang || "");
+    if (FONDS_IMG.has(cle)) return FONDS_IMG.get(cle);
+    const pr = (async () => {
+      const hote = document.createElement("div");
+      hote.style.cssText = "position:fixed;left:-12000px;top:0;width:920px;pointer-events:none";
+      hote.setAttribute("aria-hidden", "true");
+      document.body.appendChild(hote);
+      try {
+        const inst = await SusBannieres.monter(hote, id, { pseudo: "", titre: "", rang: rang ? { nom: rang, pts: "" } : null, fixe: true });
+        await new Promise(r => setTimeout(r, 2700)); // images de la scene chargees (le moteur redessine a 250 / 900 / 2500 ms)
+        const cv = hote.querySelector("canvas"), url = cv ? cv.toDataURL("image/jpeg", .82) : null;
+        if (inst) inst.detruire();
+        return url;
+      } catch (e) { return null; } finally { hote.remove(); }
+    })();
+    FONDS_IMG.set(cle, pr);
+    return pr;
+  }
+  /** Podium : banniere animee derriere chaque carte ; classement : bandeau fixe dans la ligne. */
+  function poserFonds(racine) {
+    fondsStop();
+    if (!window.SusBannieres || !racine) return;
+    racine.querySelectorAll(".pod[data-uid]").forEach(async el => {
+      const uid = el.dataset.uid, id = banAffichee(uid); if (!id) return;
+      const zone = document.createElement("div"); zone.className = "pod-ban"; zone.setAttribute("aria-hidden", "true");
+      el.prepend(zone); el.classList.add("has-ban");
+      try { const o = banOpts(uid); const inst = await SusBannieres.monter(zone, id, Object.assign({}, o, { titre: "", titreObj: null })); if (inst) fondsInst.push(inst); }
+      catch (e) { zone.remove(); el.classList.remove("has-ban"); }
+    });
+    racine.querySelectorAll(".ranktable tr[data-uid]").forEach(tr => {
+      const uid = tr.dataset.uid, id = banAffichee(uid); if (!id) return;
+      const o = banOpts(uid);
+      fondImage(id, o.rang ? o.rang.nom : null).then(url => { if (!url || !tr.isConnected) return; tr.style.setProperty("--ban", `url("${url}")`); tr.classList.add("ban-ligne"); calerLigne(tr); });
+    });
+    racine.querySelectorAll(".top-line[data-uid]").forEach(el => { // top 5 de l'accueil
+      const uid = el.dataset.uid, id = banAffichee(uid); if (!id) return;
+      const o = banOpts(uid);
+      fondImage(id, o.rang ? o.rang.nom : null).then(url => { if (!url || !el.isConnected) return; el.style.setProperty("--ban", `url("${url}")`); el.classList.add("ban-ligne"); });
+    });
+    // le fond d'une ligne de tableau se peint case par case : chaque case recoit la meme image, decalee de sa position
+    const table = racine.querySelector(".ranktable");
+    if (table && window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!table.isConnected) return ro.disconnect(); table.querySelectorAll("tr.ban-ligne").forEach(calerLigne); }); ro.observe(table); }
+  }
+  function calerLigne(tr) {
+    tr.style.setProperty("--bw", tr.offsetWidth + "px");
+    for (const td of tr.cells) td.style.setProperty("--bx", -td.offsetLeft + "px");
+  }
+
   let sheetTab = "resume";
   const campBars = p => `
     ${barRow("Coéquipier", C.crew, p.camps["Coéquipier"].w, p.camps["Coéquipier"].g)}
@@ -756,6 +809,7 @@
         <span class="grow">Parties classées uniquement · <span style="color:var(--gold)">bêta</span> : les règles des points peuvent encore changer</span>
       </div>
       <div class="layout-side"><div class="col-main">${pane}</div><aside class="col-side">${side}</aside></div>`;
+    poserFonds(main); // 31/12 : bannieres du podium et du classement
     document.getElementById("season").addEventListener("change", e => { seasonSel = e.target.value; renderRanked(); });
     bindSeg("rtab", v => { rankedTab = v; renderRanked(); });
     bindSeg("rview", v => {
@@ -800,11 +854,16 @@
     const cls = v => v == null ? "num" : v > 0 ? "win" : v < 0 ? "loss" : "num";
     const streak = !raw ? "–" : raw.winStreak > 0 ? pl(raw.winStreak, "victoire", "victoires")
       : raw.lossStreak > 0 ? `<span class="loss">${pl(raw.lossStreak, "défaite", "défaites")}</span>` : "–";
+    const sousR = `Fiche ranked · ${esc(seasonName(key))}${sp && next ? ` · encore ${next.min - sp.pts} pts pour ${esc(next.name)}` : sp ? (sp.rank.ladder ? " · rang maximum" : ` · top ${SusRanked.LEGEND_TOP} pour Sus Légende`) : ""}`;
+    const boutonsR = `<span style="margin-left:auto;display:flex;gap:8px">${general ? `<button class="linkbtn" id="toPlayer">Fiche complète</button>` : ""}<button class="close" id="close" style="margin-left:0">Fermer</button></span>`;
+    const banR = banAffichee(uid); // 31/12 : banniere en haut de la fiche ranked, comme sur le profil
     showSheet(`
-      <header><span class="dot big" style="background:${esc(hex)}"></span>
+      ${banR ? `<header class="ban-top"><h1 class="ban-h1">${esc(name)}</h1>${boutonsR}</header>
+        <div class="ban-zone" id="pban"></div><div class="sub ban-sub">${sousR}</div>`
+      : `<header><span class="dot big" style="background:${esc(hex)}"></span>
         <div><h1 style="font-size:22px">${nomJ(uid, name)}${titreJ(uid, "m")} ${status}</h1>
-        <div class="sub">Fiche ranked · ${esc(seasonName(key))}${sp && next ? ` · encore ${next.min - sp.pts} pts pour ${esc(next.name)}` : sp ? (sp.rank.ladder ? " · rang maximum" : ` · top ${SusRanked.LEGEND_TOP} pour Sus Légende`) : ""}</div></div>
-        <span style="margin-left:auto;display:flex;gap:8px">${general ? `<button class="linkbtn" id="toPlayer">Fiche complète</button>` : ""}<button class="close" id="close" style="margin-left:0">Fermer</button></span></header>
+        <div class="sub">${sousR}</div></div>
+        ${boutonsR}</header>`}
       ${rp ? `<div class="tiles" style="margin-top:16px">
         ${tile(`<span class="${cls(sp ? sp.pts : null)}">${sp ? sp.pts : "–"}</span>`, "points de la saison")}
         ${tile(rp.games, "parties classées")}${tile(fmtPct(rp.winPct), "victoires")}${tile(rp.kills, "kills")}
@@ -817,6 +876,7 @@
       : `<div class="empty" style="margin-top:16px">Pas de partie classée cette saison.</div>`}
       <h2>Ses 10 dernières parties classées</h2>
       ${general ? rankedRecap(general) : ""}`);
+    if (banR) banMonter(document.getElementById("pban"), banR, banOpts(uid));
     const tp = document.getElementById("toPlayer");
     if (tp) tp.addEventListener("click", () => openPlayer(uid));
   }
@@ -1397,6 +1457,7 @@
     bindGo(main);
     bindOpen(main, openRanked);
     bindLauncher(main);
+    poserFonds(main); // 31/12 : bannieres derriere le top 5 de l'accueil
     if (window.SusSondage) SusSondage.homeCard(document.getElementById("home-sondage"), () => go("sondage"));
     if (window.SusLobbies) SusLobbies.homeCard(document.getElementById("home-lobbies"), () => go("lobbies"));
   }

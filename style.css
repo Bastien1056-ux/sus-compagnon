@@ -687,3 +687,20 @@
 .ban-cache b { font-family: Sora, system-ui, sans-serif; font-size: 18px; color: #DCE6F5; }
 .ban-cache-in span:last-child { color: var(--muted, #8b93a6); font-size: 13px; max-width: 46ch; }
 @media (max-width: 560px) { .ban-cache { aspect-ratio: 1.2 / 1; } }
+
+/* 31/12 : bannieres en fond du podium (animees) et des lignes du classement (image fixe) */
+.pod.has-ban { background: #0b0e16; }
+.pod-ban { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.pod-ban .sb1-box, .pod-ban .sb1 { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; aspect-ratio: auto !important; border-radius: 0 !important; box-shadow: none !important; }
+.pod-ban .sb1-in, .pod-ban .sb1-veil, .pod-ban .sb1-passe { display: none !important; }
+.pod-ban::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,10,16,.30) 0%, rgba(8,10,16,.55) 45%, rgba(8,10,16,.90) 78%, rgba(8,10,16,.96) 100%); }
+.pod.has-ban > :not(.pod-ban) { position: relative; z-index: 1; }
+.pod.has-ban::before { z-index: 2; }
+.pod.has-ban::after { z-index: 1; opacity: .08; }
+.pod.has-ban .pod-name, .pod.has-ban .pod-pts, .pod.has-ban .place { text-shadow: 0 1px 6px rgba(0,0,0,.85); }
+.ranktable tr.ban-ligne > td { --voile: linear-gradient(90deg, rgba(14,16,23,.97) 0%, rgba(14,16,23,.86) 30%, rgba(14,16,23,.7) 70%, rgba(14,16,23,.58) 100%);
+  background-image: var(--voile), var(--ban); background-repeat: no-repeat; background-size: var(--bw, 100%) 100%, var(--bw, 100%) auto; background-position: var(--bx, 0) 0, var(--bx, 0) 45%; }
+.ranktable tr.ban-ligne:hover > td { --voile: linear-gradient(90deg, rgba(20,24,34,.94) 0%, rgba(20,24,34,.78) 30%, rgba(20,24,34,.48) 70%, rgba(20,24,34,.3) 100%); }
+.top-line.ban-ligne { background-image: linear-gradient(90deg, rgba(14,16,23,.95) 0%, rgba(14,16,23,.8) 35%, rgba(14,16,23,.55) 75%, rgba(14,16,23,.5) 100%), var(--ban); background-size: 100% 100%, cover; background-position: 0 0, center 45%; background-repeat: no-repeat; }
+.top-line.ban-ligne:hover { background-image: linear-gradient(90deg, rgba(22,26,36,.9) 0%, rgba(22,26,36,.7) 35%, rgba(22,26,36,.42) 75%, rgba(22,26,36,.36) 100%), var(--ban); }
+.top-line.ban-ligne .pts { text-shadow: 0 1px 6px rgba(0,0,0,.85); }
