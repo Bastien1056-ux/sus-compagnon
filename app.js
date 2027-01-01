@@ -1464,7 +1464,8 @@
     bindOpen(main, openRanked);
     bindLauncher(main);
     poserFonds(main); // 31/12 : bannieres derriere le top 5 de l'accueil
-    if (window.SusSondage) SusSondage.homeCard(document.getElementById("home-sondage"), () => go("sondage"));
+    // 01/01/2027 (host) : onglet et carte Sondage masques jusqu'au prochain sondage (mi ou fin janvier). Remettre cette ligne + le bouton dans index.html.
+    if (false && window.SusSondage) SusSondage.homeCard(document.getElementById("home-sondage"), () => go("sondage"));
     if (window.SusLobbies) SusLobbies.homeCard(document.getElementById("home-lobbies"), () => go("lobbies"));
   }
 
