@@ -744,7 +744,7 @@
     renderHead(); // le titre affiche la saison choisie
     const list = seasonFor(seasonSel), placed = list.filter(p => p.placed), unplaced = list.filter(p => !p.placed);
     const daysLeft = daysToSeasonEnd();
-    const champions = seasons.filter(k => k < cur).map(k => ({ k, top: seasonFor(k).find(p => p.placed) })).filter(x => x.top);
+    const champions = seasons.filter(k => k < cur && k !== "2026-12").map(k => ({ k, top: seasonFor(k).find(p => p.placed) })).filter(x => x.top);
     const rb = rankedBuild(seasonSel);
     const formOf = uid => { const rp = rb.byUid.get(uid); return rp ? rp.history.slice(-5).map(h => !!h.j.gagne) : []; };
     const wrHtml = p => { const v = pct(p.wins, p.games); return `<b class="${v >= .5 ? "win" : "loss"}" style="font-family:Manrope">${fmtPct(v)}</b>`; };
@@ -787,9 +787,9 @@
         : `<div class="empty">Personne n'est encore classé cette saison : il faut ${PLACEMENT} parties classées. Le host active ou coupe les parties classées dans la tablette du mod (F8 → Partie).</div>`)
       + (unplaced.length ? `<h3>En placement (moins de ${PLACEMENT} parties)</h3><div class="card">${unplaced.map(p =>
           `<div class="row click" data-uid="${esc(p.uid)}"><span class="who">${avatar(p.name, p.hex, "sm")}${nomJ(p.uid, p.name)}${titreJ(p.uid)}</span><span class="muted">${p.games}/${PLACEMENT} parties · ${p.pts} pts</span></div>`).join("")}</div>` : "")
-      + `<h3>Champions des saisons passées</h3><div class="card">${champions.length ? champions.map(c => `<div class="row click" data-uid="${esc(c.top.uid)}"><span class="who"><span class="rk rk1" style="margin:0">1</span>${avatar(c.top.name, c.top.hex, "sm")}${nomJ(c.top.uid, c.top.name)}</span>
+      + `<h3>Champions des saisons passées</h3><div class="card">${champions.length ? champions.map(c => `<div class="row click champ" data-uid="${esc(c.top.uid)}"><span class="who"><span class="rk rk1" style="margin:0">1</span>${avatar(c.top.name, c.top.hex, "sm")}${nomJ(c.top.uid, c.top.name)}</span>
             <span>${badge(c.top.rank)} <span class="muted">· ${esc(seasonName(c.k))} · ${c.top.pts} pts</span></span></div>`).join("")
-          : `<div class="muted">Pas encore de saison terminée : le premier champion sera connu à la fin de la saison.</div>`}</div>`;
+          : `<div class="muted">Le premier champion sera connu à la fin de la saison en cours.${cur !== "2026-12" ? " La saison bêta a son propre podium." : ""}</div>`}</div>`;
     }
     const counts = {};
     for (const p of placed) counts[p.rank.name] = (counts[p.rank.name] || 0) + 1;
@@ -797,7 +797,7 @@
     const BT = (window.SusBannieres && SusBannieres.BETA_TOP3) || {};
     const betaList = cur !== "2026-12" ? seasonFor("2026-12") : [];
     const betaPod = Object.keys(BT).sort((a, b) => BT[a] - BT[b]).map(uid => betaList.find(p => p.uid === uid)).filter(Boolean);
-    const betaCard = betaPod.length ? `<div class="card"><h3>Podium de la saison bêta</h3>${betaPod.map((p, i) => `<div class="row click" data-uid="${esc(p.uid)}"><span class="who"><span class="rk rk${i + 1}" style="margin:0">${i + 1}</span>${avatar(p.name, p.hex, "sm")}${nomJ(p.uid, p.name)}</span><span>${badge(p.rank)} <span class="muted">· ${p.pts} pts</span></span></div>`).join("")}</div>` : "";
+    const betaCard = betaPod.length ? `<div class="card"><h3>Podium de la saison bêta</h3>${betaPod.map((p, i) => `<div class="row click champ" data-uid="${esc(p.uid)}"><span class="who"><span class="rk rk${i + 1}" style="margin:0">${i + 1}</span>${avatar(p.name, p.hex, "sm")}${nomJ(p.uid, p.name)}</span><span>${badge(p.rank)} <span class="muted">· ${p.pts} pts</span></span></div>`).join("")}</div>` : "";
     const side = `
       ${betaCard}
       ${promoCard("Héberge tes propres parties classées", "Sus Launcher installera le mod et le préréglage Ranked de la saison en un clic.")}
@@ -1415,6 +1415,9 @@
     const cur = currentSeason(), placed = seasonFor(cur).filter(p => p.placed);
     const g = S.games.length, cw = S.campWins, ranked = ALL.filter(x => x.ranked === true).length;
     const campOf = x => x.camp === "imp" ? C.imp : x.camp === "solo" ? C.solo : C.crew;
+    // 01/01 : compteurs de la saison en cours (le total reste dans « Victoires par camp »)
+    const saisonP = ALL.filter(x => seasonKey(x.date) === cur), saisonCl = saisonP.filter(x => x.ranked === true).length;
+    const saisonJ = new Set(saisonP.flatMap(x => x.joueurs.map(j => j.uid || j.nom))).size;
     const recent = S.games.slice(-6).reverse();
     const patch = PATCH_NOTES.length ? PATCH_NOTES[0] : null;
     main.innerHTML = `
@@ -1425,8 +1428,8 @@
         <p>Les parties hébergées avec le mod SusMod sont enregistrées ici. Les parties classées font grimper ton rang, de Cuivre jusqu'à Sus Légende.</p>
         <div class="hero-cta"><button class="btn btn-gold" data-go="ranked">Voir le classement</button><button class="btn btn-ghost" data-go="joueurs">Tous les joueurs</button></div>
         <div class="hero-stats">
-          <div><b>${g}</b><span>parties</span></div><div><b>${ranked}</b><span>classées</span></div>
-          <div><b>${S.players.length}</b><span>joueurs</span></div><div><b>${daysToSeasonEnd() == null ? "–" : daysToSeasonEnd() + " j"}</b><span>fin de saison</span></div>
+          <div><b>${saisonP.length}</b><span>parties</span></div><div><b>${saisonCl}</b><span>classées</span></div>
+          <div><b>${saisonJ}</b><span>joueurs</span></div><div><b>${daysToSeasonEnd() == null ? "–" : daysToSeasonEnd() + " j"}</b><span>fin de saison</span></div>
         </div>
       </div>
       <div class="hero-card">
